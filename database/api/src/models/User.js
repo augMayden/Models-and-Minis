@@ -29,6 +29,10 @@ const userSchema = new mongoose.Schema(
     registerDate: { type: Date, default: Date.now },
     // role is the discriminator key for the User/Seller/Admin/Buyer hierarchy
     role: { type: String, required: true, enum: ['Seller', 'Admin', 'Buyer'] },
+    // Embedded per-user notifications as free-form JSON objects
+    // (complements the Notification collection, which holds system-generated
+    // return/refund notices). Mixed keeps stored payloads schemaless JSON.
+    notifications: { type: [mongoose.Schema.Types.Mixed], default: [] },
   },
   { timestamps: true, discriminatorKey: 'role', collection: 'users' }
 );
