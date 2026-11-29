@@ -68,6 +68,14 @@ export async function getAccounts(token) {
 
 /**
  * @param {string} token
+ * @param {string} userId
+ */
+export function getUserById(token, userId) {
+  return adminRequest(`/api/users/${encodeURIComponent(userId)}`, token);
+}
+
+/**
+ * @param {string} token
  * @param {string} accountId
  */
 export async function approveAccount(token, accountId) {
@@ -157,6 +165,64 @@ export function removeListing(token, id) {
 
 /**
  * @param {string} token
+ */
+export function getOrders(token) {
+  return adminRequest('/api/orders', token);
+}
+
+/**
+ * @param {string} token
+ * @param {string} refundId
+ */
+export function acceptRefund(token, refundId) {
+  return adminRequest(`/api/orders/refunds/${encodeURIComponent(refundId)}/accept`, token, 'POST', {});
+}
+
+/**
+ * @param {string} token
+ * @param {string} refundId
+ * @param {string} [note]
+ */
+export function escalateRefund(token, refundId, note = '') {
+  return adminRequest(
+    `/api/orders/refunds/${encodeURIComponent(refundId)}/escalate`,
+    token,
+    'POST',
+    { note }
+  );
+}
+
+/** @param {string} token */
+export function getReturns(token) {
+  return adminRequest('/api/orders/returns', token);
+}
+
+/**
+ * @param {string} token
+ * @param {string} orderId
+ * @param {string} orderItemId
+ * @param {string} [reason]
+ */
+export function requestReturn(token, orderId, orderItemId, reason = '') {
+  return adminRequest(
+    `/api/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(orderItemId)}/return`,
+    token,
+    'POST',
+    { reason }
+  );
+}
+
+/**
+ * Checks out the buyer's entire cart into a real Order via the existing
+ * POST /api/orders/checkout endpoint. Returns the created order.
+ * @param {string} token
+ */
+export function checkoutCart(token) {
+  return adminRequest('/api/orders/checkout', token, 'POST');
+}
+
+/**
+ * @param {string} token
  * @param {string} id
  */
 export function getOrderById(token, id) {
@@ -170,6 +236,14 @@ export function getOrderById(token, id) {
  */
 export function updateOrderFulfillment(token, id, updates) {
   return adminRequest(`/api/orders/${encodeURIComponent(id)}`, token, 'PATCH', updates);
+}
+
+/**
+ * @param {string} token
+ * @param {string} listingId
+ */
+export function getListingById(token, listingId) {
+  return adminRequest(`/api/listings/${encodeURIComponent(listingId)}`, token);
 }
 
 /**
