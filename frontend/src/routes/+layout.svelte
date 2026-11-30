@@ -8,7 +8,6 @@
   let isAdmin = $derived(user?.role.includes('Admin'));
   let isBuyer = $derived(user?.role.includes('Buyer'));
 
-  
 </script>
 
 <div class="min-h-screen bg-slate-50 text-slate-900">
@@ -91,4 +90,13 @@
     {@render children()}
   </main>
 
+  <!-- Footer -->
+  <footer class="bg-slate-800 text-slate-200 p-6 text-center">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm">
+      <span>© {new Date().getFullYear()} Models and Minis. All rights reserved.</span>
+      <a href="/terms" class="hover:text-slate-900 underline underline-offset-4 transition">
+        Terms and Conditions
+      </a>
+    </div>
+  </footer>
 </div>

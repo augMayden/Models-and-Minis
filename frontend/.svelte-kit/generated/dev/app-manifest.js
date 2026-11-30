@@ -23,5 +23,6 @@ export const routes = [
 	{"id":"/seller/sold","page":true,"endpoint":false},
 	{"id":"/tempUsers","page":true,"endpoint":false},
 	{"id":"/tempUsers/[id]","page":true,"endpoint":false},
+	{"id":"/terms","page":true,"endpoint":false},
 	{"id":"/users","page":true,"endpoint":false}
 ];
