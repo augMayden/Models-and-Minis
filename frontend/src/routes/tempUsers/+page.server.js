@@ -56,27 +56,12 @@ export const load = async ({ cookies, parent }) => {
     }
 
     const users = items.map((/** @type {Account} */ l) => {
-      let seller = 'Unknown seller';
-      /** @type {string} */
-      let sellerId = '';
-
-      if (typeof l.seller === 'string') {
-        sellerId = l.seller;
-        seller = names.get(l.seller) ?? l.seller;
-      } else if (l.seller) {
-        sellerId = String(l.seller._id ?? '');
-        seller = l.seller.username ?? names.get(String(l.seller._id)) ?? 'Unknown seller';
-      }
 
       return {
         _id: String(l._id ?? ''),
-        name: l.name ?? '(untitled)',
-        description: l.description ?? '',
-        price: l.price ?? 0,
-        status: l.status ?? 'Unknown',
-        seller,
-        sellerId,
-        image: l.image ?? ''
+        name: l.username ?? '(untitled)',
+        description: l.email ?? '',
+        status: l.accountType ?? 'Unknown',
       };
     });
 

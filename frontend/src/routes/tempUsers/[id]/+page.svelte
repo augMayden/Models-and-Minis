@@ -8,7 +8,7 @@
 </script>
 
 <svelte:head>
-  <title>{user.username} | Users</title>
+  <title>{user.username} | User</title>
 </svelte:head>
 
 <main class="container mx-auto p-6 max-w-2xl">

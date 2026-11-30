@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { getOrders, getListingById, getUserById } from '#lib/Admin.js';
+import { getOrders, getListingById} from '#lib/Admin.js';
 
 /**
  * @typedef {Object} Buyer
