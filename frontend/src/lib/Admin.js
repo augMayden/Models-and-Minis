@@ -269,3 +269,41 @@ export function addToCart(token, listingId, quantity = 1) {
 export function removeCartItem(token, cartItemId) {
   return adminRequest(`/api/cart/items/${encodeURIComponent(cartItemId)}`, token, 'DELETE');
 }
+/**
+ * @typedef {Object} Notification
+ * @property {string} _id
+ * @property {string} message
+ * @property {boolean} read
+ * @property {string} createdAt
+ */
+
+/**
+ * @typedef {Object} NotificationsResult
+ * @property {Notification[]} notifications
+ * @property {number} unreadCount
+ */
+
+/**
+ * 
+ * @param {string} token 
+ * @returns {Promise<NotificationsResult>}
+ */
+export function getNotifications(token) {
+  return adminRequest('/api/notifications', token);
+}
+
+/**
+ * 
+ * @param {string} token 
+ * @param {string} notificationId  
+ */
+export function markNotificationRead(token, notificationId) {
+  return adminRequest(`/api/notifications/${encodeURIComponent(notificationId)}/read`, token, 'PATCH');
+}
+/**
+ * 
+ * @param {string} token 
+ */
+export function markAllNotificationsRead(token) {
+  return adminRequest('/api/notifications/read-all', token, 'PATCH');
+}
