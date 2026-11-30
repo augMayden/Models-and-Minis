@@ -30,6 +30,10 @@
 	"/logout": [
 		"src/routes/logout/+server.js"
 	],
+	"/notifications": [
+		"src/routes/notifications/+page.server.js",
+		"src/routes/+layout.server.js"
+	],
 	"/register": [
 		"src/routes/register/+page.server.js",
 		"src/routes/+layout.server.js"

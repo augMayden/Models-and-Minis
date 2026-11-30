@@ -15,6 +15,8 @@ export type ErrorProps = { error: App.Error };
 type PageParentData = EnsureDefined<LayoutData>;
 type LayoutRouteId = RouteId | "/" | "/buyer/cart" | "/buyer/orders" | "/listings" | "/listings/[id]" | "/listings/new" | "/login" | "/register" | "/seller/sold" | "/tempUsers" | "/tempUsers/[id]" | "/users" | null
 type LayoutParams = RouteParams & { id?: string | undefined }
+type LayoutRouteId = RouteId | "/" | "/buyer/cart" | "/listings" | "/login" | "/notifications" | "/register" | "/seller/listings/new" | "/users" | null
+type LayoutParams = RouteParams & {  }
 type LayoutServerParentData = EnsureDefined<{}>;
 type LayoutParentData = EnsureDefined<{}>;
 

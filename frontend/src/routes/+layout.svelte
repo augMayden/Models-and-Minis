@@ -41,6 +41,10 @@
               Listings
           </a>
 
+          <a href="/notifications" 
+             class="px-3 py-1.5 text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+              Notifications
+          </a>
 
           {#if isBuyer}
             <!-- Buyer Cart -->

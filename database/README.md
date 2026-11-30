@@ -109,6 +109,12 @@ Content seeded: 6 accounts (1 admin, 3 sellers, 2 buyers), 12 listings (10 activ
 - `GET /api/cart` · `POST /api/cart/items` `{ listingId, quantity }`
 - `DELETE /api/cart/items/:cartItemId` · `DELETE /api/cart`
 
+**Notifications** (authenticated — always scoped to the caller)
+- `GET /api/notifications` — own notifications, newest first (limit 100) + `unreadCount`
+- `GET /api/notifications?unread=true` — unread only
+- `PATCH /api/notifications/:id/read` — mark one read (404 if not yours)
+- `PATCH /api/notifications/read-all` — mark all read → `{ modified }`
+
 **Orders**
 - `POST /api/orders/checkout` (Buyer)
 - `GET /api/orders` · `GET /api/orders/:id`
@@ -126,4 +132,8 @@ Content seeded: 6 accounts (1 admin, 3 sellers, 2 buyers), 12 listings (10 activ
 - `Buyer` → `addToCart`, `removeFromCart`, `checkout`, `compareListings`, `viewOrders`, `requestRefund`.
 - `Listing.isAvailable()`, `Cart.calculateTotal()`, `CartItem` (lineTotal virtual),
   `Order`/`OrderItem`, `Payment.charge()` (gateway stub), `RefundRequest.approve()/deny()`.
+- `Notification` — collection (not embedded on `User`): polymorphic
+  `recipient`/`recipientModel` (`User|Buyer|Seller|Admin`), `type`, `message`,
+  indexed `read` flag, timestamps. Written by checkout, refund decisions, and
+  return requests; read via `/api/notifications` (see Endpoints above).
 
