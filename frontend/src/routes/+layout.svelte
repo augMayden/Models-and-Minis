@@ -7,6 +7,8 @@
   let isSeller = $derived(user?.role.includes('Seller'));
   let isAdmin = $derived(user?.role.includes('Admin'));
   let isBuyer = $derived(user?.role.includes('Buyer'));
+
+  
 </script>
 
 <div class="min-h-screen bg-slate-50 text-slate-900">
@@ -49,12 +51,20 @@
             <a href="/buyer/cart" class="px-3 py-1.5 text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
               🛒 Cart
             </a>
+            <!-- Buyer Order History -->
+            <a href="/buyer/orders" class="px-3 py-1.5 text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+              📦 Orders
+            </a>
           {/if}
 
           <!-- Seller Panel (Conditional) -->
           {#if isSeller}
-            <a href="/seller/listings/new" class="px-3 py-1.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
-              Seller Panel
+            <a href="/listings/new" class="px-3 py-1.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+              New Listing
+            </a>
+
+            <a href="/seller/sold" class="px-3 py-1.5 text-sm font-medium bg-blue-600 text-slate-200 hover:bg-blue-500 transition">
+              Sales History
             </a>
           {/if}
 
