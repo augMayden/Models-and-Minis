@@ -68,6 +68,14 @@ export async function getAccounts(token) {
 
 /**
  * @param {string} token
+ * @param {string} userId
+ */
+export function getUserById(token, userId) {
+  return adminRequest(`/api/users/${encodeURIComponent(userId)}`, token);
+}
+
+/**
+ * @param {string} token
  * @param {string} accountId
  */
 export async function approveAccount(token, accountId) {
@@ -160,6 +168,48 @@ export function removeListing(token, id) {
  */
 export function getOrders(token) {
   return adminRequest('/api/orders', token);
+}
+
+/**
+ * @param {string} token
+ * @param {string} refundId
+ */
+export function acceptRefund(token, refundId) {
+  return adminRequest(`/api/orders/refunds/${encodeURIComponent(refundId)}/accept`, token, 'POST', {});
+}
+
+/**
+ * @param {string} token
+ * @param {string} refundId
+ * @param {string} [note]
+ */
+export function escalateRefund(token, refundId, note = '') {
+  return adminRequest(
+    `/api/orders/refunds/${encodeURIComponent(refundId)}/escalate`,
+    token,
+    'POST',
+    { note }
+  );
+}
+
+/** @param {string} token */
+export function getReturns(token) {
+  return adminRequest('/api/orders/returns', token);
+}
+
+/**
+ * @param {string} token
+ * @param {string} orderId
+ * @param {string} orderItemId
+ * @param {string} [reason]
+ */
+export function requestReturn(token, orderId, orderItemId, reason = '') {
+  return adminRequest(
+    `/api/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(orderItemId)}/return`,
+    token,
+    'POST',
+    { reason }
+  );
 }
 
 /**
