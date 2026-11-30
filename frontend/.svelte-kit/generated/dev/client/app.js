@@ -20,8 +20,8 @@ export const dictionary = {
 		"/buyer/cart": [~3],
 		"/listings": [~4],
 		"/login": [~5],
-		"/register": [~6],
-		"/seller/listings": [~7],
+		"/notifications": [~6],
+		"/register": [~7],
 		"/seller/listings/new": [~8],
 		"/users": [~9]
 	};

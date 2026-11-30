@@ -12,8 +12,8 @@ export const routes = [
 	{"id":"/listings","page":true,"endpoint":false},
 	{"id":"/login","page":true,"endpoint":false},
 	{"id":"/logout","page":false,"endpoint":true},
+	{"id":"/notifications","page":true,"endpoint":false},
 	{"id":"/register","page":true,"endpoint":false},
-	{"id":"/seller/listings","page":true,"endpoint":false},
 	{"id":"/seller/listings/new","page":true,"endpoint":false},
 	{"id":"/users","page":true,"endpoint":false}
 ];
