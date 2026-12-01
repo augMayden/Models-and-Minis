@@ -26,13 +26,22 @@ export const load = async ({ params, cookies, parent }) => {
     const isAdmin = roles.includes('Admin');
     const isBuyer = roles.includes('Buyer');
     const isSeller = roles.includes('Seller');
-    
+    // Is this listing owned by the current user? (seller can remove only their own)
+    const viewerId = user?._id ? String(user._id) : '';
+    const sellerId = listing?.seller?._id
+      ? String(listing.seller._id)
+      : listing?.seller
+        ? String(listing.seller)
+        : '';
+    const isOwn = !!viewerId && viewerId === sellerId;
+
     return {
       listing,
       flash,
       isAdmin,
       isBuyer,
       isSeller,
+      isOwn,
       token
     };
 

@@ -64,7 +64,7 @@ export const load = async ({ cookies, parent }) => {
   } catch (err) {
     return {
       users: [],
-      total,
+      total: 0,
       isAdmin,
       viewerId: user?._id ? String(user._id) : '',
       error: err instanceof Error ? err.message : 'Could not load users.',
