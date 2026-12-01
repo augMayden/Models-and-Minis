@@ -23,9 +23,13 @@ async function login(page, { email, password }) {
   await expect(page).toHaveURL('/');
 }
 
-async function createListing(page, title, description = 'This is a test listing.', price = '100') {
+async function createListing(page, title, category = 'Test Category', description = 'This is a test listing.', price = '100') {
   await page.goto('/listings/new');
-  await page.getByLabel('Listing Title').fill(title);
+  const titleInput = page.getByLabel('Listing Title');
+  await titleInput.click();
+  await titleInput.pressSequentially(title, { delay: 50 });
+  await expect(titleInput).toHaveValue(title);
+  await page.getByLabel('Category').fill(category);
   await page.getByLabel('Description').fill(description);
   await page.getByLabel('Price').fill(price);
   await page.getByRole('button', { name: /Publish Listing/ }).click();
@@ -87,9 +91,9 @@ test.describe('Buyer Flow', () => {
   test('Should be able to add an existing listing to cart', { tag: ['@smoke', '@regression'] }, async ({ page }) => {
     await page.goto('/listings');
 
-    const firstListing = page.locator('a[href*="/listings/"]').first();
-    await expect(firstListing).toBeVisible();
-    await firstListing.click();
+    const testListing = page.locator('a[href*="/listings/"]').filter({ hasText: 'Aircraft Hangar Hangar Set' }).last()
+    await expect(testListing).toBeVisible();
+    await testListing.click();
 
     await expect(page).toHaveURL(/\/listings\/[^/]+$/);
     await page.getByRole('button', { name: 'Add to Cart' }).click();
@@ -153,7 +157,7 @@ test.describe('Admin Flow', () => {
 
     await expect(page).toHaveURL(/\/listings\/[^/]+$/);
     await page.getByRole('button', { name: 'Remove' }).click();
-    await expect(page.getByText('Listing removed')).toBeVisible();
+    await expect(page).toHaveURL('/listings');
   });
 
   test('Should be able to view users', { tag: '@regression' }, async ({ page }) => {

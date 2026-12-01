@@ -1,20 +1,19 @@
 <script>
   let { data, form } = $props();
 
-  /** @type {null | { _id: string, name: string, email: string, status: string}} */
-  let selecteduser = $state(null);
-
   let searchQuery = $state('');
 
   let filteredUsers = $derived(
-    data.users.filter(user =>
-      user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase())
-    )
+    (data.users ?? []).filter((user) => {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        (user.name ?? '').toLowerCase().includes(q) ||
+        (user.email ?? '').toLowerCase().includes(q) ||
+        (user.role ?? '').toLowerCase().includes(q)
+      );
+    })
   );
-
-  /** @param {number} n */
-  const money = (n) => `$${Number(n ?? 0).toFixed(2)}`;
 </script>
 
 <svelte:head>
@@ -31,54 +30,57 @@
   <h2>All Users</h2>
   <p>Select a user to view their details.</p>
 
-  <input 
-    type="text"
-    placeholder="Search users..."
-    bind:value={searchQuery}
-  />
-  
-
-  {#if form?.message}
-    <p class="notice">{form.message}</p>
-  {/if}
-  {#if data.imageWarning}
-    <p class="error">{data.imageWarning}</p>
-  {/if}
-  {#if data.error}
-    <p class="error">Error loading accounts: {data.error}</p>
-  {:else if data.users.length === 0}
-    <p>No users found.</p>
+  {#if !data.isAdmin}
+    <p class="error">Admin access is required to view user accounts.</p>
   {:else}
-    <div class="users-grid">
-      {#each data.users as user (user._id)}
-        <a href={`/users/${user._id}`} class="users-card">
-          {#if user.image}
-            <div class="image-container">
-              <img
-                src={user.image}
-                alt={user.name}
-                class="users-image"
-              />
-            </div>
-          {:else}
-            <div class="image-container placeholder">
-              <span>No image</span>
-            </div>
-          {/if}
+    <input
+      type="text"
+      placeholder="Search users..."
+      bind:value={searchQuery}
+    />
 
-          <div class="card-content">
-            <div>
-              <h3 class="users-name">{user.name}</h3>
-              <p class="users-seller">Email: {user.email || 'Unknown'}</p>
-              {#if data.isAdmin && user.status}
-                <span class="status">{user.status}</span>
-              {/if}
-            </div>
+    {#if form?.message}
+      <p class="notice">{form.message}</p>
+    {/if}
+    {#if data.imageWarning}
+      <p class="error">{data.imageWarning}</p>
+    {/if}
 
-          </div>
-        </a>
-      {/each}
-    </div>
+    {#if data.error}
+      <p class="error">Error loading accounts: {data.error}</p>
+    {:else if filteredUsers.length === 0}
+      <p>No users found.</p>
+    {:else}
+      <div class="users-grid">
+        {#each filteredUsers as user, index (user._id || index)}
+          <a href={`/users/${user._id}`} class="users-card">
+            {#if user.image}
+              <div class="image-container">
+                <img
+                  src={user.image}
+                  alt={user.name}
+                  class="users-image"
+                />
+              </div>
+            {:else}
+              <div class="image-container placeholder">
+                <span>No image</span>
+              </div>
+            {/if}
+
+            <div class="card-content">
+              <div>
+                <h3 class="users-name">{user.name}</h3>
+                <p class="users-seller">Email: {user.email || 'Unknown'}</p>
+                {#if data.isAdmin && user.status}
+                  <span class="status">{user.status}</span>
+                {/if}
+              </div>
+            </div>
+          </a>
+        {/each}
+      </div>
+    {/if}
   {/if}
 </main>
 
@@ -106,7 +108,6 @@
     color: #166534;
   }
 
-  /* Grid Layout for Boxes */
   .users-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -114,7 +115,6 @@
     margin-top: 1rem;
   }
 
-  /* Individual Card Styling */
   .users-card {
     display: flex;
     flex-direction: column;
@@ -177,5 +177,4 @@
     border-radius: 4px;
     margin-bottom: 0.5rem;
   }
-
 </style>

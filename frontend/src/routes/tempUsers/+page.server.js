@@ -1,9 +1,10 @@
 import { redirect, fail } from '@sveltejs/kit';
-import { getAccounts, approveAccount, denyAccount, banAccount } from '#lib/Admin.js';
+import { getAccounts, banAccount } from '#lib/Admin.js';
 
 /**
  * @typedef {Object} Account
  * @property {string} [_id]
+ * @property {string} [id]
  * @property {string} [username]
  * @property {string} [email]
  * @property {string} [role]
@@ -19,7 +20,6 @@ export const load = async ({ cookies, parent }) => {
     throw redirect(303, '/login');
   }
 
-  // One-shot flash from the create-listing action (e.g. photo-upload warning)
   const imageWarning = cookies.get('userFlash') ?? '';
   if (imageWarning) cookies.delete('userFlash', { path: '/users' });
 
@@ -27,24 +27,28 @@ export const load = async ({ cookies, parent }) => {
   const role = user?.role ?? '';
   const isAdmin = role === 'Admin';
 
+  if (!isAdmin) {
+    return {
+      users: [],
+      total: 0,
+      isAdmin: false,
+      viewerId: user?._id ? String(user._id) : '',
+      error: '',
+      imageWarning
+    };
+  }
+
   try {
+    const data = await getAccounts(token);
     /** @type {Account[]} */
-    let items = [];
-    let total = 0;
+    const items = Array.isArray(data) ? data : (data?.items ?? data?.users ?? []);
+    const total = Array.isArray(data) ? items.length : (data?.total ?? items.length);
 
-    if (isAdmin) {
-      const data = await getAccounts(token);
-      items = Array.isArray(data) ? data : (data?.items ?? []);
-      total = Array.isArray(data) ? items.length : (data?.total ?? items.length);
-    }
-
-    // Accounts are user records (username/email/status), not listings — map
-    // them to the card shape the page renders. `image` is kept as '' because
-    // the card markup expects the field; accounts have no photos.
-    const users = items.map((/** @type {Account} */ a) => ({
-      _id: String(a._id ?? ''),
+    const users = items.map((a) => ({
+      _id: String(a._id ?? a.id ?? ''),
       name: a.username ?? '(no username)',
       email: a.email ?? '',
+      role: a.role ?? a.accountType ?? '',
       status: a.status ?? 'Unknown',
       image: ''
     }));
@@ -60,7 +64,7 @@ export const load = async ({ cookies, parent }) => {
   } catch (err) {
     return {
       users: [],
-      total: 0,
+      total,
       isAdmin,
       viewerId: user?._id ? String(user._id) : '',
       error: err instanceof Error ? err.message : 'Could not load users.',
@@ -89,5 +93,5 @@ export const actions = {
         message: err instanceof Error ? err.message : 'Could not ban that user.'
       });
     }
-  },
+  }
 };
