@@ -1,4 +1,5 @@
-const BASE_URL = 'https://db.msuscb.duckdns.org';
+// Overridable so alternate instances/promotions can point at another API.
+const BASE_URL = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
 
 /**
  * @param {string} path
@@ -120,6 +121,14 @@ export async function banAccount(token, accountId) {
 export async function getListings(token, status) {
   const query = status ? `?status=${encodeURIComponent(status)}` : '';
   return adminRequest(`/api/admin/listings${query}`, token);
+}
+
+/**
+ * Own listings for the logged-in user (all statuses, incl. Pending).
+ * @param {string} token
+ */
+export async function getMyListings(token) {
+  return adminRequest('/api/listings/mine', token);
 }
 
 /**

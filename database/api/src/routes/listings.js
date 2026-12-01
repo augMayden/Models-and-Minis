@@ -126,6 +126,20 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+// GET /api/listings/mine  (any authenticated user) -> own listings, all statuses
+// Sellers need this to see their Pending listings; the public feed only shows
+// Active ones.
+router.get('/mine', auth, async (req, res, next) => {
+  try {
+    const items = await Listing.find({ seller: req.user._id })
+      .sort({ creationDate: -1 })
+      .lean();
+    res.json({ total: items.length, items });
+  } catch (e) {
+    next(e);
+  }
+});
+
 // GET /api/listings/:id
 router.get('/:id', async (req, res, next) => {
   try {
