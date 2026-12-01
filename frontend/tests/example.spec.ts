@@ -18,7 +18,7 @@ const USERS = {
 async function login(page, { email, password }) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByLabel('Password:', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL('/');
 }
@@ -106,8 +106,8 @@ test.describe('Buyer Flow', () => {
     await page.goto('/buyer/cart');
     await expect(page).toHaveURL('/buyer/cart');
 
-    await page.getByRole('button', { name: 'Checkout' }).click();
-    await expect(page).toHaveURL('/checkout');
+    await page.getByRole('button', { name: 'Purchase' }).click();
+    await expect(page).toHaveURL('/buyer/orders');
   });
 });
 
@@ -140,7 +140,6 @@ test.describe('Admin Flow', () => {
 
     // Create a dedicated listing so this test does not depend on prior test order
     await page.goto('/login');
-    await page.getByRole('link', { name: /log out/i }).click().catch(() => {});
     await login(page, USERS.seller);
     await createListing(page, title);
 
@@ -158,10 +157,9 @@ test.describe('Admin Flow', () => {
   });
 
   test('Should be able to view users', { tag: '@regression' }, async ({ page }) => {
-    // Adjust '/admin/users' and heading text if your SvelteKit route or heading differs
-    await page.goto('/admin/users');
-    await expect(page).toHaveURL('/admin/users');
-    await expect(page.getByRole('heading', { name: /users/i })).toBeVisible();
+    await page.goto('/users');
+    await expect(page).toHaveURL('/users');
+    await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible();
     await expect(page.getByText(USERS.buyer.email)).toBeVisible();
   });
 });
