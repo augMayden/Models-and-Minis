@@ -89,9 +89,13 @@ export const load = async ({ cookies, parent }) => {
       /** @type {string} */
       let sellerId = '';
 
+      const viewerIdStr = user?._id ? String(user._id) : '';
       if (typeof l.seller === 'string') {
         sellerId = l.seller;
-        seller = names.get(l.seller) ?? l.seller;
+        seller =
+          sellerId === viewerIdStr && user?.username
+            ? String(user.username) // /mine payload has a bare id; own name is known
+            : names.get(l.seller) ?? 'Unknown seller';
       } else if (l.seller) {
         sellerId = String(l.seller._id ?? '');
         seller = l.seller.username ?? names.get(String(l.seller._id)) ?? 'Unknown seller';
