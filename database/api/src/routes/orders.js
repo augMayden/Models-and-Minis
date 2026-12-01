@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const { Order, Notification } = require('../models');
 const { auth, requireRole } = require('../middleware/auth');
+const { fireOrderEvent, fireRefundEvent } = require('../lib/webhooks');
 
 // POST /api/orders/checkout  { paymentId? }
 router.post('/checkout', auth, requireRole('Buyer'), async (req, res, next) => {
@@ -12,6 +13,8 @@ router.post('/checkout', auth, requireRole('Buyer'), async (req, res, next) => {
       type: 'order',
       message: `Order ${order._id} placed ($${order.total}).`,
     });
+    // Sprint 5: notify registered seller warehouse webhooks (best-effort).
+    fireOrderEvent('order.placed', order);
     res.status(201).json(order);
   } catch (e) {
     if (/own listing/i.test(e.message)) e.status = 403;
@@ -39,6 +42,9 @@ router.post('/:id/items/:itemId/return', auth, requireRole('Buyer'), async (req,
       req.params.itemId,
       typeof req.body?.reason === 'string' ? req.body.reason : ''
     );
+    // Sprint 5: notify the selling warehouse that a return was requested.
+    const order = await Order.findById(req.params.id);
+    if (order) fireRefundEvent(order, refund);
     res.status(201).json(refund);
   } catch (e) {
     next(e);
@@ -116,6 +122,14 @@ router.patch('/:id', auth, requireRole('Seller', 'Admin'), async (req, res, next
     if (shippingInfo !== undefined) update.shippingInfo = shippingInfo;
     const order = await Order.findByIdAndUpdate(req.params.id, update, { new: true });
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    // Sprint 5: warehouse webhooks on fulfillment transitions (Shipped /
+    // Delivered / Cancelled fire; Open/Processing churn does not).
+    if (
+      update.fulfillmentState &&
+      ['Shipped', 'Delivered', 'Cancelled'].includes(update.fulfillmentState)
+    ) {
+      fireOrderEvent('order.fulfilled', order);
+    }
     res.json(order);
   } catch (e) {
     next(e);

@@ -6,6 +6,7 @@ const Cart = require('./Cart');
 const Order = require('./Order');
 const RefundRequest = require('./RefundRequest');
 const Notification = require('./Notification');
+const WarehouseWebhook = require('./WarehouseWebhook');
 
 module.exports = {
   User,
@@ -18,4 +19,5 @@ module.exports = {
   Order,
   RefundRequest,
   Notification,
+  WarehouseWebhook,
 };

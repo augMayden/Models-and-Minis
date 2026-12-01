@@ -155,6 +155,114 @@ const log = (label, ok, extra = '') =>
     check('return flow (no orders to exercise)', false, 'no order with items found');
   }
 
+  // ---- Sprint 5: seller warehouse webhooks ----
+  const http = require('http');
+  const crypto = require('crypto');
+  const deliveries = [];
+  const whServer = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      deliveries.push({
+        event: req.headers['x-mm-event'],
+        ts: req.headers['x-mm-timestamp'],
+        sig: req.headers['x-mm-signature'],
+        raw: Buffer.concat(chunks).toString('utf8'),
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"ok":true}');
+    });
+  });
+  await new Promise((r) => whServer.listen(0, '127.0.0.1', r));
+  const whPort = whServer.address().port;
+  const waitForDelivery = async (pred, label) => {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const hit = deliveries.find(pred);
+      if (hit) return hit;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return null;
+  };
+
+  const me = await call('GET', '/api/users/me', { token: sellerTok });
+  check('seller /users/me', me.status === 200 && me.data._id, `id=${me.data?._id}`);
+  const sellerId = me.data._id;
+
+  // validation: bad URL rejected
+  const badHook = await call('POST', '/api/webhooks', { token: sellerTok, body: { name: 'x', url: 'not-a-url' } });
+  check('webhook bad url rejected', badHook.status === 400);
+
+  // buyers cannot manage webhooks (private to sellers)
+  const buyerHook = await call('POST', '/api/webhooks', { token: buyerTok, body: { name: 'x', url: `http://127.0.0.1:${whPort}/hook` } });
+  check('buyer blocked from webhooks', buyerHook.status === 403);
+
+  // register a real webhook -> secret shown exactly once
+  const hook = await call('POST', '/api/webhooks', {
+    token: sellerTok,
+    body: { name: 'warehouse main', url: `http://127.0.0.1:${whPort}/hook` },
+  });
+  check('seller registers webhook', hook.status === 201 && !!hook.data.secret, `id=${hook.data?._id}`);
+  const whSecret = hook.data.secret;
+  const whId = hook.data._id;
+
+  // listing + singleton order owned entirely by this seller
+  const whListing = await call('POST', '/api/listings', {
+    token: sellerTok,
+    body: { name: 'Webhook Stock Widget', price: 3.5, stock: 50, theme: 'test', description: 'webhook test' },
+  });
+  await call('POST', `/api/admin/listings/${whListing.data._id}/approve`, { token: adminTok });
+  await call('POST', '/api/cart/items', { token: buyerTok, body: { listingId: whListing.data._id, quantity: 1 } });
+  const whCheckout = await call('POST', '/api/orders/checkout', { token: buyerTok, body: {} });
+  check('webhook order checkout', whCheckout.status === 201 && whCheckout.data._id, `order=${whCheckout.data?._id}`);
+
+  // order.placed delivered + signature verifies
+  const placed = await waitForDelivery((d) => d.event === 'order.placed' && d.raw.includes(whCheckout.data._id), 'order.placed');
+  check('webhook order.placed delivered', !!placed);
+  if (placed) {
+    const expected = crypto.createHmac('sha256', whSecret).update(`${placed.ts}.${placed.raw}`).digest('hex');
+    check('order.placed signature valid', placed.sig === expected);
+    const payload = JSON.parse(placed.raw);
+    check('order.placed payload private to seller', payload.data.items.length === 1 && String(payload.data.items[0].listingId) === String(whListing.data._id), `items=${payload.data.items.length}`);
+  }
+
+  // fulfillment transition fires order.fulfilled
+  const ship = await call('PATCH', `/api/orders/${whCheckout.data._id}`, { token: sellerTok, body: { fulfillmentState: 'Shipped', shippingInfo: 'USPS 1234' } });
+  check('seller ships order', ship.status === 200 && ship.data.fulfillmentState === 'Shipped');
+  const fulfilled = await waitForDelivery((d) => d.event === 'order.fulfilled' && d.raw.includes(whCheckout.data._id), 'order.fulfilled');
+  check('webhook order.fulfilled delivered', !!fulfilled);
+  if (fulfilled) {
+    const expected = crypto.createHmac('sha256', whSecret).update(`${fulfilled.ts}.${fulfilled.raw}`).digest('hex');
+    check('order.fulfilled signature valid', fulfilled.sig === expected);
+  }
+
+  // buyer return fires refund.requested
+  const whItem = whCheckout.data.items[0]._id;
+  const whReturn = await call('POST', `/api/orders/${whCheckout.data._id}/items/${whItem}/return`, { token: buyerTok, body: { reason: 'webhook test return' } });
+  check('webhook order return requested', whReturn.status === 201, `refund=${whReturn.data?._id}`);
+  const refundHit = await waitForDelivery((d) => d.event === 'refund.requested' && d.raw.includes(whCheckout.data._id), 'refund.requested');
+  check('webhook refund.requested delivered', !!refundHit);
+  if (refundHit) {
+    const payload = JSON.parse(refundHit.raw);
+    check('refund payload carries reason', payload.data.reason === 'webhook test return');
+  }
+
+  // test-delivery endpoint
+  const testFire = await call('POST', `/api/webhooks/${whId}/test`, { token: sellerTok });
+  check('webhook test delivery', testFire.status === 200 && testFire.data.ok === true, `status=${testFire.data?.deliveredStatus}`);
+
+  // management: list has no secrets, patch works, delete works
+  const hookList = await call('GET', '/api/webhooks', { token: sellerTok });
+  check('webhook list hides secret', hookList.status === 200 && hookList.data.some((w) => String(w._id) === String(whId)) && hookList.data.every((w) => w.secret === undefined));
+  const patchedHook = await call('PATCH', `/api/webhooks/${whId}`, { token: sellerTok, body: { active: false } });
+  check('webhook disable', patchedHook.status === 200 && patchedHook.data.active === false);
+  const wrongSellerPatch = await call('PATCH', `/api/webhooks/${whId}`, { token: adminTok, body: { active: true } });
+  check('other users cannot touch my webhook', wrongSellerPatch.status === 403);
+  const deletedHook = await call('DELETE', `/api/webhooks/${whId}`, { token: sellerTok });
+  check('webhook delete', deletedHook.status === 200 && deletedHook.data.ok === true);
+
+  whServer.close();
+
   // admin overview
   const overview = await call('GET', '/api/admin/overview', { token: adminTok });
   check('admin overview', overview.status === 200 && typeof overview.data.users === 'number', JSON.stringify(overview.data));
