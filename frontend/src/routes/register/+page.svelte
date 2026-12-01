@@ -2,13 +2,6 @@
     import { enhance } from '$app/forms';
 
     let { form } = $props();
-
-    /** @param {string} type */
-    const isChecked = (type) => {
-        // Explicitly check if accountTypes exists and is an array before checking includes
-        if (!form || !form.accountTypes) return false;
-        return form.accountTypes.includes(type);
-    };
 </script>
 
 <main style="max-width: 400px; margin: 4rem auto; font-family: sans-serif; padding: 0 1rem; text-align: center;">
@@ -71,15 +64,11 @@
                 
                 <div style="display: flex; gap: 1.5rem; margin-top: 0.5rem;">
                     <label style="cursor: pointer;">
-                    <input type="checkbox" name="accountTypes" value="Buyer" checked={isChecked('Buyer')} /> Buyer
+                    <input type="radio" name="accountType" value="Buyer" checked={form?.accountType ? form.accountType === 'Buyer' : true} /> Buyer
                     </label>
-                    
+
                     <label style="cursor: pointer;">
-                    <input type="checkbox" name="accountTypes" value="Seller" checked={isChecked('Seller')} /> Seller
-                    </label>
-                    
-                    <label style="cursor: pointer;">
-                    <input type="checkbox" name="accountTypes" value="Admin" checked={isChecked('Admin')} /> Admin
+                    <input type="radio" name="accountType" value="Seller" checked={form?.accountType === 'Seller'} /> Seller
                     </label>
                 </div>
             </fieldset>
