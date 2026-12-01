@@ -7,28 +7,26 @@ export const actions = {
         const email = data.get('email');
         const password = data.get('password');
         const confirmPassword = data.get('confirm-password');
-        const accountTypes = data.getAll('accountTypes');
-        
+        const accountType = String(data.get('accountType') ?? '');
+
         if (!username || !email || !password || !confirmPassword) {
-            return fail(400, { username, email, accountTypes, error: 'All fields are required.' });
+            return fail(400, { username, email, accountType, error: 'All fields are required.' });
         }
 
         if (password !== confirmPassword) {
-            return fail(400, { username, email, accountTypes, error: 'Passwords do not match.' });
+            return fail(400, { username, email, accountType, error: 'Passwords do not match.' });
         }
 
-        if (accountTypes.length === 0) {
-            return fail(400, { username, email, accountTypes, error: 'Please select at least one account type.' });
+        if (!['Buyer', 'Seller'].includes(accountType)) {
+            return fail(400, { username, email, accountType, error: 'Please select an account type.' });
         }
 
         const payload = {
             username: username,
             email,
             password,
-            roles: accountTypes
+            role: accountType
         };
-
-        console.log('Sending registration payload:', JSON.stringify(payload, null, 2));
 
         try {
             const response = await fetch('https://db.msuscb.duckdns.org/api/auth/register', {
@@ -43,7 +41,7 @@ export const actions = {
                 return fail(400, { 
                 username, 
                 email, 
-                accountTypes, 
+                accountType, 
                 error: result.message || result.error || 'Registration failed.' 
                 });
             }
@@ -53,7 +51,7 @@ export const actions = {
             return fail(500, { 
                 username,
                 email, 
-                accountTypes, 
+                accountType, 
                 error: 'oopsies, something went wrong!'
             });
         }
