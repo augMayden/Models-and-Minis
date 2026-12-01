@@ -66,7 +66,7 @@ export const actions = {
     if(!token) return fail(401, {error: 'You must be logged in to remove listing'})
     
     const data = await request.formData();
-    const listingId = data.get('listingId');
+    const listingId = data.get('id'); // form field is name="id" (was "listingId" -> always null -> DELETE /api/listings/null -> 500)
 
     try {
 
