@@ -103,13 +103,14 @@ async function ensureRefundInState(buyer, listing, status, reason, ageDays = 6) 
 }
 
 // ---------------------------------------------------------------- users
-async function upsertUser(Model, { username, email, password, role, extra = {} }) {
+async function upsertUser(_Model, { username, email, password, role, roles, extra = {} }) {
   let user = await User.findOne({ email: email.toLowerCase() });
   if (user) {
     updated++;
     return user;
   }
-  user = new Model({ username, email, role, accountType: 'Active', ...extra });
+  const held = roles ?? (role ? [role] : ['Buyer']);
+  user = new User({ username, email, roles: held, accountType: 'Active', ...extra });
   await user.setPassword(password);
   await user.save();
   created++;
@@ -154,7 +155,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'admin',
     email: 'admin@marketplace.test',
     password: 'admin1234',
-    role: 'Admin',
+    roles: ['Admin'],
     extra: { adminLevel: 3 },
   });
 
@@ -164,7 +165,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'pixelparlor',
     email: 'seller@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'stripe' },
   });
   const seller2 = await upsertUser(Seller, {
@@ -172,7 +173,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'retroelectronics',
     email: 'seller2@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'paypal' },
   });
   const seller3 = await upsertUser(Seller, {
@@ -180,7 +181,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'craftcorner',
     email: 'seller3@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'stripe' },
   });
   const seller4 = await upsertUser(Seller, {
@@ -188,7 +189,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'miniforge',
     email: 'seller4@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'stripe' },
   });
 
@@ -198,7 +199,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'pigmentforge',
     email: 'seller5@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'stripe' },
   });
   const seller6 = await upsertUser(Seller, {
@@ -206,7 +207,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'dicevault',
     email: 'seller6@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'paypal' },
   });
   const seller7 = await upsertUser(Seller, {
@@ -214,7 +215,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'scalehaven',
     email: 'seller7@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'stripe' },
   });
   const seller8 = await upsertUser(Seller, {
@@ -222,7 +223,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'battlematco',
     email: 'seller8@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'paypal' },
   });
   const seller9 = await upsertUser(Seller, {
@@ -230,7 +231,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'irontracks',
     email: 'seller9@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'stripe' },
   });
   const seller10 = await upsertUser(Seller, {
@@ -238,7 +239,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'figureforge',
     email: 'seller10@marketplace.test',
     password: 'seller1234',
-    role: 'Seller',
+    roles: ['Seller'],
     extra: { earnings: 0, paymentMethod: 'stripe' },
   });
 
@@ -246,7 +247,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'victor',
     email: 'buyer@marketplace.test',
     password: 'buyer1234',
-    role: 'Buyer',
+    roles: ['Buyer'],
     extra: {
       shippingAddresses: [
         { label: 'Home', line1: '123 Elm St', city: 'Starkville', state: 'MS', postalCode: '39759', country: 'US' },
@@ -257,7 +258,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'alex',
     email: 'buyer2@marketplace.test',
     password: 'buyer1234',
-    role: 'Buyer',
+    roles: ['Buyer'],
     extra: {
       shippingAddresses: [
         { label: 'Work', line1: '500 Main Ave', city: 'Jackson', state: 'MS', postalCode: '39201', country: 'US' },
@@ -268,7 +269,7 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'sam',
     email: 'buyer3@marketplace.test',
     password: 'buyer1234',
-    role: 'Buyer',
+    roles: ['Buyer'],
     extra: {
       shippingAddresses: [
         { label: 'Home', line1: '77 College Dr', city: 'Starkville', state: 'MS', postalCode: '39759', country: 'US' },
@@ -279,11 +280,25 @@ async function upsertPayment(owner, ownerModel, data) {
     username: 'jordan',
     email: 'buyer4@marketplace.test',
     password: 'buyer1234',
-    role: 'Buyer',
+    roles: ['Buyer'],
     extra: {
       shippingAddresses: [
         { label: 'Home', line1: '402 University Dr', city: 'Starkville', state: 'MS', postalCode: '39759', country: 'US' },
       ],
+    },
+  });
+
+  // ---- Dual-role demo account (Buyer + Seller in one account) ----
+  const flex = await upsertUser(Buyer, {
+    username: 'flexuser',
+    email: 'flex@marketplace.test',
+    password: 'flex1234',
+    roles: ['Buyer', 'Seller'],
+    extra: {
+      shippingAddresses: [
+        { label: 'Home', line1: '77 Dual Role Ln', city: 'Starkville', state: 'MS', postalCode: '39759', country: 'US' },
+      ],
+      paymentMethod: 'stripe',
     },
   });
 
@@ -469,13 +484,13 @@ async function upsertPayment(owner, ownerModel, data) {
   const notifCount = await Notification.countDocuments();
   if (notifCount === 0) {
     await Notification.insertMany([
-      { recipient: buyer._id, recipientModel: 'Buyer', type: 'order', message: 'Order delivered: Hand-Painted Space Marine Squad.' },
-      { recipient: buyer._id, recipientModel: 'Buyer', type: 'return', message: 'Your return request was accepted by the seller.' },
-      { recipient: buyer2._id, recipientModel: 'Buyer', type: 'order', message: 'Your Gundam kits have shipped (UPS 1Z999AA10123456784).' },
-      { recipient: buyer3._id, recipientModel: 'Buyer', type: 'order', message: 'Order placed: Painted Village Terrain Set.' },
-      { recipient: seller._id, recipientModel: 'Seller', type: 'order', message: 'New order: Space Marine Squad x1 (warehouse webhook will fire).' },
-      { recipient: seller._id, recipientModel: 'Seller', type: 'return', message: 'Return requested: broken banner pole.' },
-      { recipient: admin._id, recipientModel: 'Admin', type: 'listing', message: '2 listings pending approval (Paint-to-Order Knight, Print-on-Demand Hero).' },
+      { recipient: buyer._id, recipientModel: 'User', type: 'order', message: 'Order delivered: Hand-Painted Space Marine Squad.' },
+      { recipient: buyer._id, recipientModel: 'User', type: 'return', message: 'Your return request was accepted by the seller.' },
+      { recipient: buyer2._id, recipientModel: 'User', type: 'order', message: 'Your Gundam kits have shipped (UPS 1Z999AA10123456784).' },
+      { recipient: buyer3._id, recipientModel: 'User', type: 'order', message: 'Order placed: Painted Village Terrain Set.' },
+      { recipient: seller._id, recipientModel: 'User', type: 'order', message: 'New order: Space Marine Squad x1 (warehouse webhook will fire).' },
+      { recipient: seller._id, recipientModel: 'User', type: 'return', message: 'Return requested: broken banner pole.' },
+      { recipient: admin._id, recipientModel: 'User', type: 'listing', message: '2 listings pending approval (Paint-to-Order Knight, Print-on-Demand Hero).' },
     ]);
     created += 7;
   }
@@ -528,6 +543,7 @@ async function upsertPayment(owner, ownerModel, data) {
   console.log('    buyer2    buyer2@marketplace.test    / buyer1234   (alex — has a ready demo cart)');
   console.log('    buyer3    buyer3@marketplace.test    / buyer1234   (sam)');
   console.log('    buyer4    buyer4@marketplace.test    / buyer1234   (jordan)');
+  console.log('    flexuser  flex@marketplace.test      / flex1234    (Buyer + Seller dual-role demo)');
 
   await mongoose.disconnect();
 })().catch((e) => {

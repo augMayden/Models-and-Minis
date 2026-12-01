@@ -24,7 +24,7 @@ export const load = async ({ cookies, parent }) => {
   }
 
   const { user } = await parent();
-  const isBuyer = user?.role === 'Buyer';
+  const isBuyer = user?.roles?.includes('Buyer');
 
   if (!isBuyer) {
     return { items: [], total: 0, isBuyer: false, error: '' };

@@ -20,10 +20,10 @@ export const load = async ({ params, cookies, parent }) => {
     const listing = await response.json();
     
     const { user } = await parent();
-    const role = user?.role ?? '';
-    const isAdmin = role === 'Admin';
-    const isBuyer = role === 'Buyer';
-    const isSeller = role === 'Seller';
+    const roles = user?.roles ?? [];
+    const isAdmin = roles.includes('Admin');
+    const isBuyer = roles.includes('Buyer');
+    const isSeller = roles.includes('Seller');
     
     return {
       listing,

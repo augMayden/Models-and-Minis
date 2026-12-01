@@ -24,8 +24,8 @@ export const load = async ({ cookies, parent }) => {
   if (imageWarning) cookies.delete('userFlash', { path: '/users' });
 
   const { user } = await parent();
-  const role = user?.role ?? '';
-  const isAdmin = role === 'Admin';
+  const roles = user?.roles ?? [];
+  const isAdmin = roles.includes('Admin');
 
   try {
     /** @type {Account[]} */

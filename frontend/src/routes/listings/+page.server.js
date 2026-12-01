@@ -30,9 +30,9 @@ export const load = async ({ cookies, parent }) => {
   if (imageWarning) cookies.delete('listingFlash', { path: '/listings' });
 
   const { user } = await parent();
-  const role = user?.role ?? '';
-  const isAdmin = role === 'Admin';
-  const isBuyer = role === 'Buyer';
+  const roles = user?.roles ?? [];
+  const isAdmin = roles.includes('Admin');
+  const isBuyer = roles.includes('Buyer');
 
   try {
     /** @type {Listing[]} */

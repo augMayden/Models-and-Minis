@@ -6,12 +6,20 @@ const rateLimit = require('../middleware/rateLimit');
 // Brute-force mitigation: 20 attempts / minute / IP across the auth surface.
 const authLimiter = rateLimit({ windowMs: 60_000, max: 20 });
 
-// POST /api/auth/register  { role: 'Buyer'|'Seller', username, email, password }
+// POST /api/auth/register  { roles: ['Buyer','Seller'] }  (or legacy role: 'Buyer')
+// Multi-role: a new account may hold any combination of Buyer and Seller.
+// Admin is never self-registered — grant it out-of-band via the DB/admin tools.
 router.post('/register', authLimiter, async (req, res, next) => {
   try {
-    const { role = 'Buyer', username, email, password } = req.body || {};
-    if (!['Buyer', 'Seller'].includes(role))
-      return res.status(400).json({ error: 'role must be Buyer or Seller' });
+    const { role, roles: rolesRaw, username, email, password } = req.body || {};
+    // Accept the modern array and the legacy single string.
+    const roles = Array.isArray(rolesRaw) ? rolesRaw.map(String) : role ? [String(role)] : [];
+    if (roles.length === 0)
+      return res.status(400).json({ error: 'select at least one role (Buyer and/or Seller)' });
+    if (roles.some((r) => !['Buyer', 'Seller'].includes(r)))
+      return res.status(400).json({ error: 'roles must only contain Buyer and/or Seller' });
+    if (new Set(roles).size !== roles.length)
+      return res.status(400).json({ error: 'duplicate roles in request' });
     if (typeof username !== 'string' || username.trim().length < 3 || username.trim().length > 30)
       return res.status(400).json({ error: 'username must be a string of 3-30 characters' });
     if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
@@ -22,8 +30,11 @@ router.post('/register', authLimiter, async (req, res, next) => {
     const exists = await User.findOne({ $or: [{ username }, { email }] });
     if (exists) return res.status(409).json({ error: 'username or email taken' });
 
-    const Model = role === 'Seller' ? Seller : Buyer;
-    const user = new Model({ username: username.trim(), email: email.trim().toLowerCase(), role });
+    const user = new User({
+      username: username.trim(),
+      email: email.trim().toLowerCase(),
+      roles,
+    });
     await user.setPassword(password);
     await user.save();
     res.status(201).json({ token: sign(user), user });
