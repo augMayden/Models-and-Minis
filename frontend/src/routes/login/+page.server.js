@@ -1,5 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit'
 
+const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
+
 export const actions = {
     default: async ({ request, cookies }) => {
         const data = await request.formData();
@@ -12,7 +14,7 @@ export const actions = {
         }
 
         try {
-            const response = await fetch('https://db.msuscb.duckdns.org/api/auth/login', {
+            const response = await fetch(APIBASE + '/api/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json'},
                 body: JSON.stringify({

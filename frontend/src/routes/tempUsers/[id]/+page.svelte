@@ -30,9 +30,9 @@
         class="listing-image"
       />
     {/if}
-
-    {#if user.role}
-      <span class="category-badge">{user.role}</span>
+    
+    {#if user.roles?.length}
+      <span class="category-badge">{user.roles.join(' + ')}</span>
     {/if}
 
     <p class="email">Email: {user.email ?? 'Unknown'}</p>

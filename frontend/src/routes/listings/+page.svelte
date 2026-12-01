@@ -1,7 +1,11 @@
 <script>
+  /** @typedef {{ _id: string, name: string, description: string, price: number, status: string, seller: string, sellerId: string, isOwn: boolean, image: string }} Row
+   *  @typedef {{ listings: Row[], total: number, isAdmin: boolean, isBuyer: boolean, viewerId: string, error: string, imageWarning: string }} Data */
+  /** @type {{ data: Data, form: { message?: string } | null }} */
   let { data, form } = $props();
 
-  /** @type {null | { _id: string, name: string, description: string, price: number, status: string, seller: string, sellerId: string, image?: string }} */
+
+  /** @type {null | { _id: string, name: string, description: string, price: number, status: string, seller: string, sellerId: string, isOwn?: boolean, image?: string }} */
   let selectedListing = $state(null);
 
   let searchQuery = $state('');
@@ -70,8 +74,11 @@
             <div>
               <h3 class="listing-name">{listing.name}</h3>
               <p class="listing-seller">Seller: {listing.seller || 'Unknown'}</p>
-              {#if data.isAdmin && listing.status}
+              {#if (data.isAdmin || listing.isOwn) && listing.status}
                 <span class="status">{listing.status}</span>
+              {/if}
+              {#if listing.isOwn}
+                <span class="status own">your listing</span>
               {/if}
             </div>
             
@@ -175,6 +182,11 @@
     margin: 0 0 0.75rem 0;
     font-size: 0.85rem;
     color: #64748b;
+  }
+
+  .status.own {
+    background: #dbeafe;
+    color: #1d4ed8;
   }
 
   .status {

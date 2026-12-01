@@ -4,9 +4,9 @@
   let { data, children } = $props();
   let user = $derived(data.user);
 
-  let isSeller = $derived(user?.role.includes('Seller'));
-  let isAdmin = $derived(user?.role.includes('Admin'));
-  let isBuyer = $derived(user?.role.includes('Buyer'));
+  let isSeller = $derived(user?.roles?.includes('Seller') ?? false);
+  let isAdmin = $derived(user?.roles?.includes('Admin') ?? false);
+  let isBuyer = $derived(user?.roles?.includes('Buyer') ?? false);
 
 </script>
 

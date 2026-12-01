@@ -1,5 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 
+const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
+
 export const actions = {
     default: async ({ request }) => {
         const data = await request.formData();
@@ -7,29 +9,29 @@ export const actions = {
         const email = data.get('email');
         const password = data.get('password');
         const confirmPassword = data.get('confirm-password');
-        const accountType = String(data.get('accountType') ?? '');
+        const accountTypes = data.getAll('accountTypes').map(String);
 
         if (!username || !email || !password || !confirmPassword) {
-            return fail(400, { username, email, accountType, error: 'All fields are required.' });
+            return fail(400, { username, email, accountTypes, error: 'All fields are required.' });
         }
 
         if (password !== confirmPassword) {
-            return fail(400, { username, email, accountType, error: 'Passwords do not match.' });
+            return fail(400, { username, email, accountTypes, error: 'Passwords do not match.' });
         }
 
-        if (!['Buyer', 'Seller'].includes(accountType)) {
-            return fail(400, { username, email, accountType, error: 'Please select an account type.' });
+        if (accountTypes.length === 0) {
+            return fail(400, { username, email, accountTypes, error: 'Please select at least one account type.' });
         }
 
         const payload = {
             username: username,
             email,
             password,
-            role: accountType
+            roles: accountTypes
         };
 
         try {
-            const response = await fetch('https://db.msuscb.duckdns.org/api/auth/register', {
+            const response = await fetch(APIBASE + '/api/auth/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -41,7 +43,7 @@ export const actions = {
                 return fail(400, { 
                 username, 
                 email, 
-                accountType, 
+                accountTypes, 
                 error: result.message || result.error || 'Registration failed.' 
                 });
             }
@@ -51,7 +53,7 @@ export const actions = {
             return fail(500, { 
                 username,
                 email, 
-                accountType, 
+                accountTypes, 
                 error: 'oopsies, something went wrong!'
             });
         }

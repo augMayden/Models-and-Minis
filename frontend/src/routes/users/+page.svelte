@@ -1,8 +1,8 @@
 <script>
-  /** @type {{ data: { users: Array<{ _id: string, username: string, email: string, role: string, accountType: string }>, error: string, isAdmin: boolean }, form: { message?: string } | null }} */
+  /** @type {{ data: { users: Array<{ _id: string, username: string, email: string, roles: string[], accountType: string }>, error: string, isAdmin: boolean }, form: { message?: string } | null }} */
   let { data, form } = $props();
 
-  /** @type {null | { _id: string, username: string, email: string, role: string, accountType: string }} */
+  /** @type {null | { _id: string, username: string, email: string, roles: string[], accountType: string }} */
   let selectedUser = $state(null);
 
   let searchQuery = $state('');
@@ -11,7 +11,7 @@
     data.users.filter(user =>
       user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      user.roles?.join(' ').toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.accountType.toLowerCase().includes(searchQuery.toLowerCase())
     )
   );
@@ -65,7 +65,7 @@
 
       <p>Name: {selectedUser.username}</p>
       <p>Email: {selectedUser.email}</p>
-      <p>Role: {selectedUser.role}</p>
+      <p>Roles: {selectedUser.roles?.join(', ') ?? '—'}</p>
       <p>Account status: {selectedUser.accountType}</p>
       <p>User ID: {selectedUser._id}</p>
 

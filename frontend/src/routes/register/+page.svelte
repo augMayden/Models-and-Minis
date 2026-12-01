@@ -2,6 +2,12 @@
     import { enhance } from '$app/forms';
 
     let { form } = $props();
+
+    /** @param {string} type */
+    const isChecked = (type) => {
+        if (!form || !Array.isArray(form.accountTypes)) return type === 'Buyer';
+        return form.accountTypes.includes(type);
+    };
 </script>
 
 <main style="max-width: 400px; margin: 4rem auto; font-family: sans-serif; padding: 0 1rem; text-align: center;">
@@ -61,14 +67,13 @@
             <br />
             <fieldset style="border: 1px solid #999; padding: 1rem; border-radius: 4px; margin-bottom: 1.5rem; background-color: #e0e0e0; color: #333;">
                 <legend style="padding: 0 0.5rem; font-weight: bold;">Select Account Type(s)</legend>
-                
                 <div style="display: flex; gap: 1.5rem; margin-top: 0.5rem;">
                     <label style="cursor: pointer;">
-                    <input type="radio" name="accountType" value="Buyer" checked={form?.accountType ? form.accountType === 'Buyer' : true} /> Buyer
+                    <input type="checkbox" name="accountTypes" value="Buyer" checked={isChecked('Buyer')} /> Buyer
                     </label>
 
                     <label style="cursor: pointer;">
-                    <input type="radio" name="accountType" value="Seller" checked={form?.accountType === 'Seller'} /> Seller
+                    <input type="checkbox" name="accountTypes" value="Seller" checked={isChecked('Seller')} /> Seller
                     </label>
                 </div>
             </fieldset>

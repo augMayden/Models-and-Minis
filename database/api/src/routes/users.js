@@ -21,7 +21,7 @@ router.patch('/me', auth, async (req, res, next) => {
 // GET /api/users/:id  (public profile)
 router.get('/:id', async (req, res, next) => {
   try {
-    const u = await User.findById(req.params.id).select('username role registerDate');
+    const u = await User.findById(req.params.id).select('username roles registerDate');
     if (!u) return res.status(404).json({ error: 'User not found' });
     res.json(u);
   } catch (e) {
