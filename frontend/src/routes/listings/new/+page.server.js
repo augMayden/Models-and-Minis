@@ -1,5 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 
+const LISTINGS_API = 'https://db.msuscb.duckdns.org/api/listings';
+
 export const load = async ({ cookies }) => {
   const token = cookies.get('token');
   if (!token) {
@@ -20,18 +22,31 @@ export const actions = {
     const title = data.get('title');
     const description = data.get('description');
     const price = data.get('price');
-    const category = data.get('category');
+    // The UI labels this field "Category / Theme"; the API and Mongo schema
+    // call it `theme`. Sending it as `category` is rejected by the API's
+    // strict field allowlist ("unknown field(s): category"), so map it here.
+    const theme = (data.get('theme') ?? '').toString().trim();
+    // New listings default to status "Pending"; stock is what makes them
+    // purchasable once an admin approves them (isAvailable() = Active && stock > 0).
+    const stockRaw = data.get('stock');
+    const stock = stockRaw === null || stockRaw === '' ? 0 : Number(stockRaw);
     const image = data.get('image'); // File or null
 
+    // Snapshot submitted values so the form can be repopulated on failure.
+    const formState = { title, description, price, theme, stock: stockRaw ?? '' };
+
     if (!title || !description || !price) {
-      return fail(400, { title, description, price, category, error: 'Title, description, and price are required.' });
+      return fail(400, { ...formState, error: 'Title, description, and price are required.' });
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      return fail(400, { ...formState, error: 'Stock must be a whole number of 0 or more.' });
     }
 
     let listingID;
     let imageWarning = '';
 
     try {
-      const response = await fetch('https://db.msuscb.duckdns.org/api/listings', {
+      const response = await fetch(LISTINGS_API, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -41,13 +56,14 @@ export const actions = {
           name: title,
           description,
           price: Number(price),
-          category
+          theme, // API/schema field is `theme` (shown in the UI as "Category / Theme")
+          stock
         })
       });
 
       const responseText = await response.text();
       let result;
-      
+
       try {
         result = JSON.parse(responseText);
       } catch {
@@ -56,18 +72,15 @@ export const actions = {
 
       if (!response.ok) {
         return fail(400, {
-          title,
-          description,
-          price,
-          category,
+          ...formState,
           error: result.message || result.error || 'Failed to create listing.'
         });
       }
 
       listingID = result._id || result.id;
 
-      if(!listingID) {
-        return fail(500, {error: 'Listing created, but no ID was returned.' });
+      if (!listingID) {
+        return fail(500, { ...formState, error: 'Listing created, but no ID was returned.' });
       }
 
       // Forward the photo (if any) to the image-upload endpoint.
@@ -76,7 +89,7 @@ export const actions = {
       if (image && typeof image === 'object' && image.size > 0) {
         const imgForm = new FormData();
         imgForm.append('image', image, image.name);
-        const imgRes = await fetch(`https://db.msuscb.duckdns.org/api/listings/${listingID}/image`, {
+        const imgRes = await fetch(`${LISTINGS_API}/${listingID}/image`, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` },
           body: imgForm
@@ -86,15 +99,10 @@ export const actions = {
           imageWarning = `Listing published, but the photo upload failed${imgErr.error ? `: ${imgErr.error}` : '.'}`;
         }
       }
-      
     } catch (err) {
-
       console.error('Listing creation error:', err);
       return fail(500, {
-        title,
-        description,
-        price,
-        category,
+        ...formState,
         error: 'Unable to connect to the server.'
       });
     }

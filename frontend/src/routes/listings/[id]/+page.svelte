@@ -40,8 +40,8 @@
 
     <p class="price">Price: {money(listing.price)}</p>
     
-    {#if listing.category}
-      <span class="category-badge">{listing.category}</span>
+    {#if listing.theme}
+      <span class="category-badge">{listing.theme}</span>
     {/if}
 
     <p class="description">Description: {listing.description}</p>
