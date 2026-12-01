@@ -1,14 +1,8 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 
-<<<<<<< HEAD
-const API_BASE = 'https://db.msuscb.duckdns.org';
-
-export const load = async ({ params, cookies, parent, fetch }) => {
-=======
 const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
 
 export const load = async ({ params, cookies, parent }) => {
->>>>>>> 5adf827e8f38dad5611e17d63489a2d3971aa8ad
   const { id } = params;
   const token = cookies.get('token');
 
@@ -41,19 +35,11 @@ export const load = async ({ params, cookies, parent }) => {
     };
 
     const { user: currentUser } = await parent();
-<<<<<<< HEAD
-    const role = currentUser?.role ?? '';
-    const isAdmin = role === 'Admin';
-    const isBuyer = role === 'Buyer';
-    const isSeller = role === 'Seller';
-
-=======
     const roles = currentUser?.roles ?? [];
     const isAdmin = roles.includes('Admin');
     const isBuyer = roles.includes('Buyer');
     const isSeller = roles.includes('Seller');
-    
->>>>>>> 5adf827e8f38dad5611e17d63489a2d3971aa8ad
+
     return {
       user,
       flash,
@@ -76,12 +62,7 @@ export const actions = {
     const userId = data.get('userId');
 
     try {
-<<<<<<< HEAD
-      const response = await fetch(`${API_BASE}/api/users/${userId}/ban`, {
-=======
-
       const response = await fetch(`${APIBASE}/api/users/${userId}/ban`, {
->>>>>>> 5adf827e8f38dad5611e17d63489a2d3971aa8ad
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

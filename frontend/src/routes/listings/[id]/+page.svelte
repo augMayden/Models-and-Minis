@@ -1,7 +1,7 @@
 <!-- src/routes/listings/[id]/+page.svelte -->
 <script>
   let { data, form } = $props();
-  const { listing, flash, isAdmin, isBuyer, isSeller } = data;
+  const { listing, flash, isAdmin, isBuyer, isSeller, isOwn } = data;
 
   /** @param {number} n*/
   const money = (n) => `$${Number(n ?? 0).toFixed(2)}`
@@ -64,10 +64,16 @@
         </form>
       {/if}
 
-      {#if isAdmin && listing.status !== 'Removed'}
-        <form method="POST" action="?/remove">
+      {#if (isAdmin || (isSeller && isOwn)) && listing.status !== 'Removed'}
+        <form
+          method="POST"
+          action="?/remove"
+          onsubmit={(e) => { if (!confirm('Remove this listing? This will take it off the marketplace.')) e.preventDefault(); }}
+        >
           <input type="hidden" name="id" value={listing._id} />
-          <button type="submit" class="danger">Remove Listing</button>
+          <button type="submit" class="danger">
+            {isAdmin ? 'Remove Listing' : 'Remove My Listing'}
+          </button>
         </form>
       {/if}
 
