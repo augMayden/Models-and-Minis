@@ -53,7 +53,7 @@
     {:else}
       <div class="users-grid">
         {#each filteredUsers as user, index (user._id || index)}
-          <a href={`/users/${user._id}`} class="users-card">
+          <a href={`/tempUsers/${user._id}`} class="users-card">
             {#if user.image}
               <div class="image-container">
                 <img

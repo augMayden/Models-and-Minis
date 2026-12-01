@@ -21,7 +21,7 @@ export const load = async ({ cookies, parent }) => {
   }
 
   const imageWarning = cookies.get('userFlash') ?? '';
-  if (imageWarning) cookies.delete('userFlash', { path: '/users' });
+  if (imageWarning) cookies.delete('userFlash', { path: '/tempUsers' });
 
   const { user } = await parent();
   const roles = user?.roles ?? [];
@@ -64,7 +64,6 @@ export const load = async ({ cookies, parent }) => {
   } catch (err) {
     return {
       users: [],
-      total,
       isAdmin,
       viewerId: user?._id ? String(user._id) : '',
       error: err instanceof Error ? err.message : 'Could not load users.',
