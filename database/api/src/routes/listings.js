@@ -126,6 +126,20 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+// GET /api/listings/mine  (any authenticated user) -> own listings, all statuses
+// Sellers need this to see their Pending listings; the public feed only shows
+// Active ones.
+router.get('/mine', auth, async (req, res, next) => {
+  try {
+    const items = await Listing.find({ seller: req.user._id })
+      .sort({ creationDate: -1 })
+      .lean();
+    res.json({ total: items.length, items });
+  } catch (e) {
+    next(e);
+  }
+});
+
 // GET /api/listings/:id
 router.get('/:id', async (req, res, next) => {
   try {
@@ -163,7 +177,7 @@ router.post('/:id/image', auth, requireRole('Seller', 'Admin'), async (req, res,
     }
     const listing = await Listing.findById(req.params.id);
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
-    if (req.user.role !== 'Admin' && String(listing.seller) !== String(req.user._id)) {
+    if (!req.user.hasRole('Admin') && String(listing.seller) !== String(req.user._id)) {
       return res.status(403).json({ error: 'You can only upload images for your own listings' });
     }
     res.locals.listing = listing;
@@ -214,7 +228,8 @@ router.patch('/:id', auth, requireRole('Seller', 'Admin'), async (req, res, next
     const check = validateListingBody(req.body, LISTING_UPDATE_FIELDS);
     if (check.error) return res.status(400).json({ error: check.error });
     let listing;
-    if (req.user.role === 'Admin') {
+    // editListing(): admin role overrides ownership; seller edits own only.
+    if (req.user.hasRole('Admin')) {
       listing = await Listing.findByIdAndUpdate(req.params.id, check.value, { new: true, runValidators: true });
     } else {
       listing = await req.user.editListing(req.params.id, check.value);
@@ -230,7 +245,7 @@ router.patch('/:id', auth, requireRole('Seller', 'Admin'), async (req, res, next
 router.delete('/:id', auth, requireRole('Seller', 'Admin'), async (req, res, next) => {
   try {
     const listing =
-      req.user.role === 'Admin'
+      req.user.hasRole('Admin')
         ? await Listing.findByIdAndUpdate(req.params.id, { status: 'Removed' }, { new: true })
         : await req.user.removeListing(req.params.id);
     if (!listing) return res.status(404).json({ error: 'Listing not found' });

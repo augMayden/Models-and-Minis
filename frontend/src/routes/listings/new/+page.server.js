@@ -1,6 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 
-const LISTINGS_API = 'https://db.msuscb.duckdns.org/api/listings';
+// API base override lets alternate instances (sandbox/staging) point elsewhere;
+// prod falls back to the public host.
+const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
 
 export const load = async ({ cookies }) => {
   const token = cookies.get('token');
@@ -46,7 +48,7 @@ export const actions = {
     let imageWarning = '';
 
     try {
-      const response = await fetch(LISTINGS_API, {
+      const response = await fetch(`${APIBASE}/api/listings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -89,7 +91,7 @@ export const actions = {
       if (image && typeof image === 'object' && image.size > 0) {
         const imgForm = new FormData();
         imgForm.append('image', image, image.name);
-        const imgRes = await fetch(`${LISTINGS_API}/${listingID}/image`, {
+        const imgRes = await fetch(`${APIBASE}/api/listings/${listingID}/image`, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` },
           body: imgForm

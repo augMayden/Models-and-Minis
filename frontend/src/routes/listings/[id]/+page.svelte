@@ -49,6 +49,9 @@
     {#if isAdmin}
       <p>Status: {listing.status}</p>
     {/if}
+    {#if (isAdmin || isSeller) && listing.status === 'Pending'}
+      <p class="pending-note">This listing is awaiting admin approval before it appears in the public listings.</p>
+    {/if}
     
     <p>Seller: {listing.seller.username}</p>
     <p class="id-text">Listing ID: {listing._id}</p>
@@ -65,6 +68,13 @@
         <form method="POST" action="?/remove">
           <input type="hidden" name="id" value={listing._id} />
           <button type="submit" class="danger">Remove Listing</button>
+        </form>
+      {/if}
+
+      {#if isAdmin && listing.status === 'Pending'}
+        <form method="POST" action="?/approve">
+          <input type="hidden" name="id" value={listing._id} />
+          <button type="submit">Approve Listing</button>
         </form>
       {/if}
     </div>
@@ -138,6 +148,14 @@
     background-color: #fee2e2;
     color: #b91c1c;
     border: 1px solid #fecaca;
+  }
+
+  .pending-note {
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #fde68a;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
   }
 
   .notice {

@@ -1,6 +1,8 @@
 // @ts-nocheck
 import { redirect } from '@sveltejs/kit';
 
+const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
+
 export const load = async ({ cookies, fetch, url }) => {
   const token = cookies.get('token');
 
@@ -9,7 +11,7 @@ export const load = async ({ cookies, fetch, url }) => {
   }
 
   try {
-    const response = await fetch('https://db.msuscb.duckdns.org/api/users/me', {
+    const response = await fetch(APIBASE + '/api/users/me', {
       headers: {
         'Authorization': `Bearer ${token}`
       }

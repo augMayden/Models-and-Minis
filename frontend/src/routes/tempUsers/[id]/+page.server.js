@@ -1,6 +1,8 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { approveAccount, denyAccount, banAccount } from '#lib/Admin.js';
 
+const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
+
 export const load = async ({ params, cookies, parent }) => {
   const { id } = params;
   const token = cookies.get('token');
@@ -12,7 +14,7 @@ export const load = async ({ params, cookies, parent }) => {
   }
 
   try {
-    const response = await fetch(`https://db.msuscb.duckdns.org/api/users/${id}`);
+    const response = await fetch(`${APIBASE}/api/users/${id}`);
 
     if (!response.ok) {
       throw error(response.status, 'User not found');
@@ -21,10 +23,10 @@ export const load = async ({ params, cookies, parent }) => {
     const user = await response.json();
     
     const { user: currentUser } = await parent();
-    const role = currentUser?.role ?? '';
-    const isAdmin = role === 'Admin';
-    const isBuyer = role === 'Buyer';
-    const isSeller = role === 'Seller';
+    const roles = currentUser?.roles ?? [];
+    const isAdmin = roles.includes('Admin');
+    const isBuyer = roles.includes('Buyer');
+    const isSeller = roles.includes('Seller');
     
     return {
       user,
@@ -52,7 +54,7 @@ export const actions = {
 
     try {
 
-      const response = await fetch(`https://db.msuscb.duckdns.org/api/users/${userId}/ban`, {
+      const response = await fetch(`${APIBASE}/api/users/${userId}/ban`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

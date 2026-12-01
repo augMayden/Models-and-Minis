@@ -1,5 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 
+const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
+
 export const load = async ({ params, cookies, parent }) => {
   const { id } = params;
   const token = cookies.get('token');
@@ -11,7 +13,7 @@ export const load = async ({ params, cookies, parent }) => {
   }
 
   try {
-    const response = await fetch(`https://db.msuscb.duckdns.org/api/listings/${id}`);
+    const response = await fetch(`${APIBASE}/api/listings/${id}`);
 
     if (!response.ok) {
       throw error(response.status, 'Listing not found');
@@ -20,10 +22,10 @@ export const load = async ({ params, cookies, parent }) => {
     const listing = await response.json();
     
     const { user } = await parent();
-    const role = user?.role ?? '';
-    const isAdmin = role === 'Admin';
-    const isBuyer = role === 'Buyer';
-    const isSeller = role === 'Seller';
+    const roles = user?.roles ?? [];
+    const isAdmin = roles.includes('Admin');
+    const isBuyer = roles.includes('Buyer');
+    const isSeller = roles.includes('Seller');
     
     return {
       listing,
@@ -48,7 +50,7 @@ export const actions = {
     const data = await request.formData();
     const listingId = data.get('listingId');
 
-    const response = await fetch(`https://db.msuscb.duckdns.org/api/cart/items`, {
+    const response = await fetch(`${APIBASE}/api/cart/items`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -61,6 +63,27 @@ export const actions = {
     return { message: 'Listing added to cart successfully!' };
   },
 
+  // Admin approves a Pending listing (moderation gate).
+  approve: async ({ request, cookies }) => {
+    const token = cookies.get('token');
+    if (!token) return fail(401, { error: 'You must be logged in to approve listing' });
+
+    const data = await request.formData();
+    const listingId = String(data.get('id') ?? '');
+
+    try {
+      const response = await fetch(`${APIBASE}/api/admin/listings/${listingId}/approve`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!response.ok) return fail(400, { error: 'Failed to approve listing.' });
+    } catch {
+      return fail(500, { error: 'Could not reach the API.' });
+    }
+
+    throw redirect(303, '/listings');
+  },
+
   remove: async ({ request, cookies }) => {
     const token = cookies.get('token');
     if(!token) return fail(401, {error: 'You must be logged in to remove listing'})
@@ -70,7 +93,7 @@ export const actions = {
 
     try {
 
-      const response = await fetch(`https://db.msuscb.duckdns.org/api/listings/${listingId}`, {
+      const response = await fetch(`${APIBASE}/api/listings/${listingId}`, {
         method: 'DELETE', 
         headers: {
           'Content-Type': 'application/json',

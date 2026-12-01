@@ -348,13 +348,13 @@ const log = (label, ok, extra = '') =>
   whServer.close();
 
   // ---- Sprint 5: input validation sweep ----
-  const badRegister = await call('POST', '/api/auth/register', { body: { role: 'Buyer', username: 'x', email: 'not-an-email', password: 'short' } });
+  const badRegister = await call('POST', '/api/auth/register', { body: { roles: ['Buyer'], username: 'x', email: 'not-an-email', password: 'short' } });
   check('register rejects bad email/username/password', badRegister.status === 400, JSON.stringify(badRegister.data));
 
-  const weakPw = await call('POST', '/api/auth/register', { body: { role: 'Buyer', username: 'validname', email: 'v@test.com', password: 'short1!' } });
+  const weakPw = await call('POST', '/api/auth/register', { body: { roles: ['Buyer'], username: 'validname', email: 'v@test.com', password: 'short1!' } });
   check('register rejects weak password', weakPw.status === 400);
 
-  const badProfile = await call('PATCH', '/api/users/me', { token: buyerTok, body: { role: 'Admin', passwordHash: 'hax' } });
+  const badProfile = await call('PATCH', '/api/users/me', { token: buyerTok, body: { roles: ['Admin'], passwordHash: 'hax' } });
   check('profile update rejects protected fields', badProfile.status === 400, JSON.stringify(badProfile.data));
 
   const badAddress = await call('PATCH', '/api/users/me', { token: buyerTok, body: { address: { line1: '' } } });

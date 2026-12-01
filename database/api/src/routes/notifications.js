@@ -7,12 +7,12 @@ const router = express.Router();
 // Every route here operates on the authenticated user's own notifications.
 // recipientModel mirrors the user's discriminator role so the polymorphic
 // refPath stays consistent with how orders.js / User.js create notices.
-const RECIPIENT_MODELS = { Buyer: 'Buyer', Seller: 'Seller', Admin: 'Admin' };
-
+// Multi-role: notifications are addressed to the user document directly
+// (single users collection), so refPath is always 'User'.
 function recipientFilter(user) {
   return {
     recipient: user._id,
-    recipientModel: RECIPIENT_MODELS[user.role] || 'User',
+    recipientModel: 'User',
   };
 }
 

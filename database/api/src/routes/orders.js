@@ -11,7 +11,7 @@ router.post('/checkout', auth, requireRole('Buyer'), async (req, res, next) => {
     const order = await req.user.checkout(req.body.paymentId);
     await Notification.create({
       recipient: req.user._id,
-      recipientModel: 'Buyer',
+      recipientModel: 'User',
       type: 'order',
       message: `Order ${order._id} placed ($${order.total}).`,
     });
@@ -27,8 +27,9 @@ router.post('/checkout', auth, requireRole('Buyer'), async (req, res, next) => {
 // GET /api/orders  (Buyer: own orders; Seller: orders containing their items)
 router.get('/', auth, async (req, res, next) => {
   try {
-    if (req.user.role === 'Buyer') return res.json(await req.user.viewOrders());
-    if (req.user.role === 'Seller') return res.json(await req.user.viewOrders());
+    // Multi-role: viewOrders() unions buyer+seller orders for dual-role users.
+    if (req.user.hasRole('Buyer') || req.user.hasRole('Seller'))
+      return res.json(await req.user.viewOrders());
     return res.status(403).json({ error: 'Forbidden' });
   } catch (e) {
     next(e);
@@ -60,13 +61,13 @@ router.post('/:id/items/:itemId/return', auth, requireRole('Buyer'), async (req,
 router.get('/returns', auth, async (req, res, next) => {
   try {
     const { RefundRequest } = require('../models');
-    if (req.user.role === 'Buyer') {
+    if (req.user.hasRole('Buyer')) {
       const ownOrders = await Order.find({ buyer: req.user._id }).select('_id');
       return res.json(
         await RefundRequest.find({ order: { $in: ownOrders.map((o) => o._id) } })
       );
     }
-    if (req.user.role === 'Seller') {
+    if (req.user.hasRole('Seller')) {
       const orders = await Order.find({ 'items.seller': req.user._id }).select('_id');
       return res.json(await RefundRequest.find({ order: { $in: orders.map((o) => o._id) } }));
     }
@@ -109,8 +110,9 @@ router.get('/:id', auth, async (req, res, next) => {
     const order = await Order.findById(req.params.id).populate('items.listing');
     if (!order) return res.status(404).json({ error: 'Order not found' });
     const isOwner = String(order.buyer) === String(req.user._id);
-    const isAdmin = req.user.role === 'Admin';
-    const isSeller = req.user.role === 'Seller' && order.items.some((i) => String(i.seller) === String(req.user._id));
+    const isAdmin = req.user.hasRole('Admin');
+    const isSeller =
+      req.user.hasRole('Seller') && order.items.some((i) => String(i.seller) === String(req.user._id));
     if (!isOwner && !isAdmin && !isSeller) return res.status(403).json({ error: 'Forbidden' });
     res.json(order);
   } catch (e) {
