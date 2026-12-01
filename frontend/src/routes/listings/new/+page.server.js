@@ -22,6 +22,7 @@ export const actions = {
     const title = data.get('title');
     const description = data.get('description');
     const price = data.get('price');
+    const stock = data.get('stock') ?? '1';
     const category = data.get('category');
     const image = data.get('image'); // File or null
 
@@ -43,7 +44,9 @@ export const actions = {
           name: title,
           description,
           price: Number(price),
-          category
+          stock: Number(stock),
+          // API field is 'theme' (the form calls it category); omit when blank.
+          ...(category ? { theme: category } : {})
         })
       });
 
