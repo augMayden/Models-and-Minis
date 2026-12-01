@@ -136,11 +136,14 @@ Example (Buyer):
 ```
 
 ### `PATCH /api/users/me` 🔒
-Update the current user's profile.
+Update the current user's profile. Strictly validated (Sprint 5): unknown or
+protected fields (e.g. `role`, `passwordHash`) → `400`; `username` must be
+3-30 chars; `email` must be a valid address; `address` requires
+`line1`/`city`/`postalCode` and all fields are length-capped.
 
 **Body** (all optional): `username`, `email`, `address` (a single address object, appended to `shippingAddresses`).
 
-**200:** updated user object.
+**200:** updated user object. **400:** validation error with `unknown field(s): …`
 
 ### `GET /api/users/:id`
 Public profile (no auth). Returns `{ _id, username, role, registerDate }`.
@@ -342,6 +345,68 @@ Sets listing `status: "Active"` (approves a pending listing).
 
 ---
 
+## Webhooks — `/api/webhooks` (Sprint 5)
+
+Seller warehouse integration: sellers register HTTP endpoints ("webhooks")
+that receive signed event deliveries from the marketplace (outbound), and
+warehouse services call the marketplace back with signed updates (inbound).
+
+### Signature scheme (both directions)
+Every delivery carries:
+| header | value |
+|--------|-------|
+| `X-Mm-Event` | event name (outbound only) |
+| `X-Mm-Timestamp` | unix ms when signed |
+| `X-Mm-Signature` | hex `HMAC-SHA256(secret, "<timestamp>.<rawBody>")` |
+
+Receivers recompute the HMAC over the **exact raw body** and compare
+(timing-safe). Inbound requests additionally carry `X-Mm-Webhook-Id`
+naming the registration, and reject timestamps older than **5 minutes**
+(replay protection). Inbound endpoints are rate-limited 60 req/min/IP.
+
+### Registration management 🔒 Seller (private per seller)
+- `POST /api/webhooks` `{ name, url, events? }` → `201` with the secret —
+  **shown exactly once**, never again (`403` for non-Sellers; `400` bad URL/events)
+- `GET /api/webhooks` → my registrations (no secrets; includes `lastStatus`,
+  `lastAttemptAt` diagnostics from the latest delivery attempt)
+- `PATCH /api/webhooks/:id` `{ name? , url?, events?, active? }`
+- `DELETE /api/webhooks/:id`
+- `POST /api/webhooks/:id/test` → fires a sample signed delivery, returns
+  `{ ok, deliveredStatus }` (useful to verify a receiver before going live)
+
+### Outbound events (marketplace → warehouse)
+Fired best-effort with a 5s timeout; a failing receiver never breaks the
+API request that triggered it. Payloads are filtered per recipient seller
+(a seller only ever receives the items they own).
+
+| event | fired when | payload `data` |
+|-------|-----------|----------------|
+| `order.placed` | buyer checkout | `orderId`, `fulfillmentState`, `total`, `createdAt`, `items[]` (own only) |
+| `order.fulfilled` | order PATCHed to Shipped/Delivered/Cancelled; also echoed on inbound shipment | same shape |
+| `refund.requested` | buyer opens a return | `orderId`, `refundId`, `reason`, `total` |
+
+Delivery body: `{ event, sentAt, data }`.
+
+### Inbound — warehouse → marketplace 🔒 HMAC (no JWT)
+Auth = possession of the registration secret (proof via HMAC) + `X-Mm-Webhook-Id`.
+
+#### `POST /api/webhooks/inbound/stock`
+`{ "updates": [{ "listingId", "stock", "status?" }] }` (max 100/call)
+- Bulk stock sync; per-item result: `{ listingId, ok, stock?, status?, error? }`
+- Seller-scoped: listings not owned by the webhook's seller fail per-item
+  (`listing not found for this seller`), never silently
+- `status` optional, must be `Active` or `Removed`
+
+#### `POST /api/webhooks/inbound/shipment`
+`{ "orderId", "shippingInfo?", "fulfillmentState?" }` (default `Shipped`)
+- Only warehouse-meaningful transitions: `Shipped` or `Delivered`
+- `403` if the order contains none of this seller's items
+- `409` if the order isn't in a state that can transition
+  (e.g. re-shipping a Delivered order)
+- Fires the outbound `order.fulfilled` event so other receivers stay in sync
+
+---
+
 ## Data model (quick reference)
 
 `User` is a base collection with a Mongoose **discriminator** on `role`; all roles live in the `users` collection.
@@ -393,8 +458,11 @@ curl -s -X POST $BASE/api/orders/checkout \
 | Seller | seller@marketplace.test | seller1234 |
 | Seller | seller2@marketplace.test | seller1234 |
 | Seller | seller3@marketplace.test | seller1234 |
+| Seller | seller4…seller10@marketplace.test | seller1234 |
 | Buyer | buyer@marketplace.test | buyer1234 |
 | Buyer | buyer2@marketplace.test | buyer1234 |
+| Buyer | buyer3@marketplace.test | buyer1234 |
+| Buyer | buyer4@marketplace.test | buyer1234 |
 
 ## Machine-readable spec
 See [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.0) — import into Postman, Insomnia, or Swagger UI.
