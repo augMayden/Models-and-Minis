@@ -1,18 +1,20 @@
-# Models & Minis — Presentation Script (Tue Dec 1, 7–8 min)
+# Models & Minis — Presentation Script (Tue Dec 1, 7–8 min, 3 presenters)
 
 > Word-for-word speaking script. **Bold** = who speaks. `[ACTION]` = what to click.
-> Presenters: **P1, P2, P3, P4** — every member must speak (graded individually).
+> Presenters: **P1, P2, P3** — everyone must speak (graded individually).
 > Swap names/orders however the group prefers.
+> Timing plan: P1 opens (0:00–1:10), P2 takes the middle (1:10–4:40),
+> P3 closes (4:40–7:40).
 
 ---
 
 ## PRE-FLIGHT (do at the desk, 5 min before)
 
 - [ ] Classroom computer: open **https://site.msuscb.duckdns.org** — catalog loads?
-- [ ] Second tab: **https://webhook.site** — copy the unique URL (paste in the snippet at Step 5)
+- [ ] Second tab: **https://webhook.site** — copy the unique URL (paste into the snippet at Step 7)
 - [ ] Third tab: browser console (F12) on the site tab
 - [ ] Backup tab: screenshots folder (catalog, admin queue, signed delivery) — only if live fails
-- [ ] Everybody knows their step number
+- [ ] Everybody knows their step number; P2/P3 keep this doc open on a phone
 
 ---
 
@@ -38,11 +40,13 @@
 
 > "Search is a MongoDB text index across name and description."
 
+`[HANDOFF: P1 stays at the machine, P2 takes over narration]`
+
 ---
 
 ## STEP 2 — Register new seller (1:10–1:50) — **P2**
 
-> "Now the seller side. First, registration — and notice our moderation model."
+> "Thanks. Now the seller side. First, registration — and notice our moderation model."
 
 `[ACTION: Logout → Register. Role: **Seller**, username "protopaint", email: proto.demo@marketplace.test, password: demo1234]`
 
@@ -66,11 +70,11 @@
 
 `[ACTION: Listings queue — show the 2 Pending listings, approve "Print-on-Demand Hero"]`
 
-> "Listings also pass through admin approval before going public. And this refund tab — I'll come back to it at the end for a dispute that's waiting on an admin ruling."
+> "Listings also pass through admin approval before going public. And this refund tab — P3 will come back to it at the end for a dispute that's waiting on an admin ruling."
 
 ---
 
-## STEP 4 — New seller creates a listing (2:50–3:40) — **P3**
+## STEP 4 — New seller creates a listing (2:50–3:40) — **P2**
 
 `[ACTION: Logout → Login protopaint / demo1234 → Create Listing]`
 
@@ -86,7 +90,7 @@
 
 ---
 
-## STEP 5 — Buyer purchases (3:40–4:40) — **P3**
+## STEP 5 — Buyer purchases (3:40–4:40) — **P2**
 
 `[ACTION: Logout → Login buyer2@marketplace.test / buyer1234 (alex)]`
 
@@ -100,21 +104,21 @@
 
 > "…and — if the seller has registered one — a **signed webhook** out to their warehouse system. More on that in a second."
 
+`[HANDOFF: P3 takes over]`
+
 ---
 
 ## STEP 6 — Buyer requests a refund (4:40–5:20) — **P3**
 
-`[ACTION: Buyer Orders → the delivered "Nendoroid-Style Chibi Set" → Request Return]`
-
 > "Alex also had a problem with an earlier purchase — the figure arrived damaged. She opens a return within the 7-day window."
 
-`[ACTION: reason: "Arrived with a cracked base" → submit]`
+`[ACTION: Buyer Orders → the delivered "Nendoroid-Style Chibi Set" → Request Return → reason: "Arrived with a cracked base" → submit]`
 
 > "Her refund history here is important: you can see a previously **Denied** request — returns aren't rubber-stamped; sellers can refuse with a reason. That's one of the four possible refund states: Pending, Approved, Denied, and Escalated-to-Admin. Our test buyer covers all four."
 
 ---
 
-## STEP 7 — Seller handles refund + WEBHOOKS (5:20–6:30) — **P4** ⭐
+## STEP 7 — Seller handles refund + WEBHOOKS (5:20–6:30) — **P3** ⭐
 
 `[ACTION: Logout → Login seller2@marketplace.test / seller1234 (retroelectronics) → orders/refunds page]`
 
@@ -140,9 +144,9 @@
 
 ## STEP 8 — Admin finale (6:30–7:10) — **P1**
 
-`[ACTION: Logout → Login admin → refunds tab → the NeedsAdmin request]`
+`[ACTION: Login admin → refunds tab → the NeedsAdmin request]`
 
-> "One last stop. Remember that refund dispute? When a seller and buyer disagree, it escalates to admin. Here's one waiting: buyer says the paints arrived dried out, seller disputes. I'll rule —"
+> "One last stop — back to me. When a seller and buyer disagree, it escalates to admin. Here's one waiting: buyer says the paints arrived dried out, seller disputes. I'll rule —"
 
 `[ACTION: resolve the NeedsAdmin refund (deny with reason / approve)]`
 
@@ -150,7 +154,7 @@
 
 ---
 
-## STEP 9 — Closing (7:10–7:40) — **P4**
+## STEP 9 — Closing (7:10–7:40) — **P3**
 
 > "To wrap up — what we built beyond the MVP:
 > - **Two-directional, HMAC-signed warehouse webhooks** with replay protection
@@ -161,6 +165,16 @@
 > Everything you saw is live right now at **site.msuscb.duckdns.org**. Thank you — happy to take questions."
 
 ---
+
+## SPEAKER LOAD
+
+| Presenter | Steps | Time | Content |
+|---|---|---|---|
+| **P1** | 0, 1, 8 | ~1:40 | Opening, CD pitch, browse, admin finale |
+| **P2** | 2, 3, 4, 5 | ~3:30 | Register → admin → listing → purchase |
+| **P3** | 6, 7, 9 | ~3:00 | Refund, **webhooks**, closing |
+
+*(P1 also drives the machine the whole time — narrating while clicking counts as speaking.)*
 
 ## EMERGENCY BOX
 
@@ -181,9 +195,9 @@
 | 1 Browse | 1:10 | P1 |
 | 2 Register | 1:50 | P2 |
 | 3 Admin | 2:50 | P2 |
-| 4 New listing | 3:40 | P3 |
-| 5 Purchase | 4:40 | P3 |
+| 4 New listing | 3:40 | P2 |
+| 5 Purchase | 4:40 | P2 |
 | 6 Refund | 5:20 | P3 |
-| 7 Seller+webhooks | 6:30 | P4 |
+| 7 Seller+webhooks | 6:30 | P3 |
 | 8 Admin finale | 7:10 | P1 |
-| 9 Close | 7:40 | P4 |
+| 9 Close | 7:40 | P3 |
