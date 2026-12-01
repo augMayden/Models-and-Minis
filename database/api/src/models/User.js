@@ -47,6 +47,8 @@ userSchema.statics.hashPassword = function (plain) {
 };
 
 userSchema.methods.setPassword = async function (plain) {
+  if (typeof plain !== 'string' || plain.length < 8 || plain.length > 128)
+    throw Object.assign(new Error('password must be a string of 8-128 characters'), { status: 400 });
   this.passwordHash = await bcrypt.hash(plain, 10);
 };
 
@@ -65,12 +67,49 @@ userSchema.statics.login = async function (identifier, password) {
 };
 
 // updateProfile(data) : Boolean
+// Sprint 5 hardening: strict allowlist + type/format validation. Unknown or
+// mistyped fields are rejected (400) instead of silently ignored, and role /
+// passwordHash / earnings can never be touched through a profile update.
 userSchema.methods.updateProfile = async function (data = {}) {
-  const allowed = ['username', 'email'];
-  allowed.forEach((k) => {
-    if (data[k] !== undefined) this[k] = data[k];
-  });
-  if (data.address) this.shippingAddresses.push(data.address);
+  if (typeof data !== 'object' || Array.isArray(data) || data === null)
+    throw Object.assign(new Error('body must be a JSON object'), { status: 400 });
+
+  const allowed = ['username', 'email', 'address'];
+  const unknown = Object.keys(data).filter((k) => !allowed.includes(k));
+  if (unknown.length)
+    throw Object.assign(new Error(`unknown field(s): ${unknown.join(', ')}`), { status: 400 });
+
+  if (data.username !== undefined) {
+    if (typeof data.username !== 'string' || data.username.trim().length < 3 || data.username.trim().length > 30)
+      throw Object.assign(new Error('username must be a string of 3-30 characters'), { status: 400 });
+    this.username = data.username.trim();
+  }
+  if (data.email !== undefined) {
+    if (typeof data.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim()))
+      throw Object.assign(new Error('email must be a valid address'), { status: 400 });
+    this.email = data.email.trim().toLowerCase();
+  }
+  if (data.address !== undefined) {
+    const a = data.address;
+    if (typeof a !== 'object' || Array.isArray(a) || a === null)
+      throw Object.assign(new Error('address must be an object'), { status: 400 });
+    if (typeof a.line1 !== 'string' || !a.line1.trim())
+      throw Object.assign(new Error('address.line1 is required'), { status: 400 });
+    if (typeof a.city !== 'string' || !a.city.trim())
+      throw Object.assign(new Error('address.city is required'), { status: 400 });
+    if (typeof a.postalCode !== 'string' || !a.postalCode.trim())
+      throw Object.assign(new Error('address.postalCode is required'), { status: 400 });
+    this.shippingAddresses.push({
+      label: typeof a.label === 'string' ? a.label.slice(0, 60) : '',
+      line1: a.line1.trim().slice(0, 200),
+      line2: typeof a.line2 === 'string' ? a.line2.slice(0, 200) : '',
+      city: a.city.trim().slice(0, 100),
+      state: typeof a.state === 'string' ? a.state.slice(0, 50) : '',
+      postalCode: a.postalCode.trim().slice(0, 20),
+      country: typeof a.country === 'string' ? a.country.slice(0, 60) : 'US',
+    });
+  }
+
   await this.save();
   return true;
 };

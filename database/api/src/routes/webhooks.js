@@ -12,6 +12,11 @@ const WarehouseWebhook = require('../models/WarehouseWebhook');
 const { WEBHOOK_EVENTS } = WarehouseWebhook;
 const { auth, requireRole } = require('../middleware/auth');
 const { deliver, verifySignature, fireOrderEvent } = require('../lib/webhooks');
+const rateLimit = require('../middleware/rateLimit');
+
+// Inbound warehouse deliveries are HMAC-verified; the limiter just keeps
+// unauthenticated garbage from burning CPU on signature checks.
+const inboundLimiter = rateLimit({ windowMs: 60_000, max: 60 });
 
 const router = express.Router();
 
@@ -178,6 +183,7 @@ async function resolveInboundWebhook(req) {
 // Warehouse system reports current stock for the seller's listings.
 router.post(
   '/inbound/stock',
+  inboundLimiter,
   express.raw({ type: '*/*', limit: '256kb' }),
   async (req, res, next) => {
     try {
@@ -237,6 +243,7 @@ router.post(
 // seller's items. Only warehouse-meaningful transitions are accepted.
 router.post(
   '/inbound/shipment',
+  inboundLimiter,
   express.raw({ type: '*/*', limit: '64kb' }),
   async (req, res, next) => {
     try {

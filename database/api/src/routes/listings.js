@@ -22,6 +22,54 @@ const ALLOWED_IMAGE_MIME = {
 
 const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
 
+// Sprint 5 input validation: strict allowlists for listing fields. Anything
+// outside these sets is rejected rather than silently written to Mongo.
+const LISTING_CREATE_FIELDS = ['name', 'theme', 'description', 'price', 'stock', 'status'];
+const LISTING_UPDATE_FIELDS = ['name', 'theme', 'description', 'price', 'stock', 'status'];
+
+/** Validate a listing payload; returns { error } or { value } (trimmed/typed). */
+function validateListingBody(body, fields) {
+  if (typeof body !== 'object' || Array.isArray(body) || body === null)
+    return { error: 'body must be a JSON object' };
+  const unknown = Object.keys(body).filter((k) => !fields.includes(k));
+  if (unknown.length) return { error: `unknown field(s): ${unknown.join(', ')}` };
+  const value = {};
+  if (body.name !== undefined) {
+    if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120)
+      return { error: 'name must be a non-empty string of at most 120 characters' };
+    value.name = body.name.trim();
+  }
+  if (body.theme !== undefined) {
+    if (typeof body.theme !== 'string' || !body.theme.trim() || body.theme.trim().length > 60)
+      return { error: 'theme must be a non-empty string of at most 60 characters' };
+    value.theme = body.theme.trim();
+  }
+  if (body.description !== undefined) {
+    if (typeof body.description !== 'string' || body.description.length > 2000)
+      return { error: 'description must be a string of at most 2000 characters' };
+    value.description = body.description;
+  }
+  if (body.price !== undefined) {
+    const price = Number(body.price);
+    if (!Number.isFinite(price) || price < 0 || price > 1000000)
+      return { error: 'price must be a number between 0 and 1000000' };
+    value.price = price;
+  }
+  if (body.stock !== undefined) {
+    const stock = Number(body.stock);
+    if (!Number.isInteger(stock) || stock < 0 || stock > 1000000)
+      return { error: 'stock must be an integer between 0 and 1000000' };
+    value.stock = stock;
+  }
+  if (body.status !== undefined) {
+    if (!['Pending', 'Active', 'Removed'].includes(body.status))
+      return { error: 'invalid status' };
+    value.status = body.status;
+  }
+  if (!Object.keys(value).length) return { error: 'no valid fields provided' };
+  return { value };
+}
+
 /** Resolve name inside UPLOAD_DIR; null if it escapes (defense in depth). */
 function safeUploadPath(name) {
   const resolved = path.resolve(UPLOAD_DIR, path.basename(name));
@@ -92,7 +140,11 @@ router.get('/:id', async (req, res, next) => {
 // POST /api/listings  (Seller)
 router.post('/', auth, requireRole('Seller'), async (req, res, next) => {
   try {
-    const listing = await req.user.createListing(req.body);
+    const check = validateListingBody(req.body, LISTING_CREATE_FIELDS);
+    if (check.error) return res.status(400).json({ error: check.error });
+    if (check.value.name === undefined || check.value.price === undefined)
+      return res.status(400).json({ error: 'name and price are required' });
+    const listing = await req.user.createListing(check.value);
     res.status(201).json(listing);
   } catch (e) {
     next(e);
@@ -157,11 +209,15 @@ router.post('/:id/image', auth, requireRole('Seller', 'Admin'), async (req, res,
 // PATCH /api/listings/:id  (Seller owns it, or Admin)
 router.patch('/:id', auth, requireRole('Seller', 'Admin'), async (req, res, next) => {
   try {
+    if (!OBJECT_ID_RE.test(req.params.id))
+      return res.status(400).json({ error: 'Invalid listing id' });
+    const check = validateListingBody(req.body, LISTING_UPDATE_FIELDS);
+    if (check.error) return res.status(400).json({ error: check.error });
     let listing;
     if (req.user.role === 'Admin') {
-      listing = await Listing.findByIdAndUpdate(req.params.id, req.body, { new: true });
+      listing = await Listing.findByIdAndUpdate(req.params.id, check.value, { new: true, runValidators: true });
     } else {
-      listing = await req.user.editListing(req.params.id, req.body);
+      listing = await req.user.editListing(req.params.id, check.value);
     }
     if (!listing) return res.status(404).json({ error: 'Listing not found' });
     res.json(listing);

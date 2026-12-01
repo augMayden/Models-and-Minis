@@ -1,4 +1,6 @@
 const router = require('express').Router();
+
+const OID_RE = /^[0-9a-fA-F]{24}$/;
 const { User, Listing } = require('../models');
 const { auth, requireRole } = require('../middleware/auth');
 
@@ -25,6 +27,7 @@ router.get('/accounts', async (req, res, next) => {
 // POST /api/admin/accounts/:id/approve | /deny | /ban
 router.post('/accounts/:id/approve', async (req, res, next) => {
   try {
+    if (!OID_RE.test(req.params.id)) return res.status(400).json({ error: 'invalid account id' });
     res.json(await req.user.approveAccount(req.params.id));
   } catch (e) {
     next(e);
@@ -32,6 +35,7 @@ router.post('/accounts/:id/approve', async (req, res, next) => {
 });
 router.post('/accounts/:id/deny', async (req, res, next) => {
   try {
+    if (!OID_RE.test(req.params.id)) return res.status(400).json({ error: 'invalid account id' });
     res.json(await req.user.denyAccount(req.params.id));
   } catch (e) {
     next(e);
@@ -39,6 +43,7 @@ router.post('/accounts/:id/deny', async (req, res, next) => {
 });
 router.post('/accounts/:id/ban', async (req, res, next) => {
   try {
+    if (!OID_RE.test(req.params.id)) return res.status(400).json({ error: 'invalid account id' });
     res.json(await req.user.banAccount(req.params.id));
   } catch (e) {
     next(e);
@@ -48,6 +53,7 @@ router.post('/accounts/:id/ban', async (req, res, next) => {
 // POST /api/admin/listings/:id/approve
 router.post('/listings/:id/approve', async (req, res, next) => {
   try {
+    if (!OID_RE.test(req.params.id)) return res.status(400).json({ error: 'invalid listing id' });
     res.json(await req.user.approveListing(req.params.id));
   } catch (e) {
     next(e);

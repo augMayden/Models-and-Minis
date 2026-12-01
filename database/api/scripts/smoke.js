@@ -347,6 +347,47 @@ const log = (label, ok, extra = '') =>
 
   whServer.close();
 
+  // ---- Sprint 5: input validation sweep ----
+  const badRegister = await call('POST', '/api/auth/register', { body: { role: 'Buyer', username: 'x', email: 'not-an-email', password: 'short' } });
+  check('register rejects bad email/username/password', badRegister.status === 400, JSON.stringify(badRegister.data));
+
+  const weakPw = await call('POST', '/api/auth/register', { body: { role: 'Buyer', username: 'validname', email: 'v@test.com', password: 'short1!' } });
+  check('register rejects weak password', weakPw.status === 400);
+
+  const badProfile = await call('PATCH', '/api/users/me', { token: buyerTok, body: { role: 'Admin', passwordHash: 'hax' } });
+  check('profile update rejects protected fields', badProfile.status === 400, JSON.stringify(badProfile.data));
+
+  const badAddress = await call('PATCH', '/api/users/me', { token: buyerTok, body: { address: { line1: '' } } });
+  check('profile update validates address', badAddress.status === 400);
+
+  const okProfile = await call('PATCH', '/api/users/me', { token: buyerTok, body: { address: { line1: '1 Test St', city: 'Starkville', postalCode: '39759', label: 'dorm' } } });
+  check('profile update accepts valid address', okProfile.status === 200);
+
+  const badListing = await call('POST', '/api/listings', { token: sellerTok, body: { name: '', price: -5, stock: 'many', evil: 'field' } });
+  check('listing create rejects invalid payload', badListing.status === 400, JSON.stringify(badListing.data));
+
+  const badListPatch = await call('PATCH', `/api/listings/${created.data._id}`, { token: sellerTok, body: { price: 'free', seller: adminTok && '000000000000000000000000' } });
+  check('listing patch rejects invalid fields', badListPatch.status === 400);
+
+  const badCart = await call('POST', '/api/cart/items', { token: buyerTok, body: { listingId: 'abc', quantity: -3 } });
+  check('cart rejects invalid listingId/quantity', badCart.status === 400);
+
+  const badOrderPatch = await call('PATCH', '/api/orders/not-an-object-id', { token: sellerTok, body: { fulfillmentState: 'Shipped' } });
+  check('order patch rejects malformed id', badOrderPatch.status === 400);
+
+  const badReturn = await call('POST', '/api/orders/zzz/items/yyy/return', { token: buyerTok, body: {} });
+  check('return rejects malformed ids', badReturn.status === 400);
+
+  const badShipping = await call('PATCH', `/api/orders/${whCheckout.data._id}`, { token: sellerTok, body: { shippingInfo: 42 } });
+  check('order patch validates shippingInfo type', badShipping.status === 400);
+
+  const rateLimited = [];
+  for (let i = 0; i < 25; i++) {
+    const r = await call('POST', '/api/auth/login', { body: { identifier: 'ghost@marketplace.test', password: 'wrongwrong' } });
+    rateLimited.push(r.status);
+  }
+  check('login rate limit kicks in (429)', rateLimited.includes(429), `last=${rateLimited[rateLimited.length - 1]}`);
+
   // admin overview
   const overview = await call('GET', '/api/admin/overview', { token: adminTok });
   check('admin overview', overview.status === 200 && typeof overview.data.users === 'number', JSON.stringify(overview.data));
