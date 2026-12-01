@@ -111,6 +111,24 @@ async function fireOrderEvent(event, order) {
   }
 }
 
+const REPLAY_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * Verify an inbound delivery signature (timing-safe).
+ * Returns null when valid, otherwise a string reason for rejection.
+ */
+function verifySignature(secret, timestampHeader, signatureHeader, rawBody, now = Date.now()) {
+  const ts = Number(timestampHeader);
+  if (!Number.isFinite(ts)) return 'missing or malformed timestamp';
+  if (Math.abs(now - ts) > REPLAY_WINDOW_MS) return 'timestamp outside replay window';
+  if (typeof signatureHeader !== 'string' || !signatureHeader) return 'missing signature';
+  const expected = sign(secret, ts, rawBody);
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(signatureHeader, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return 'signature mismatch';
+  return null;
+}
+
 /** Fire refund.requested — payload carries the buyer's reason. */
 async function fireRefundEvent(order, refund) {
   try {
@@ -131,4 +149,12 @@ async function fireRefundEvent(order, refund) {
   }
 }
 
-module.exports = { WEBHOOK_EVENTS, sign, deliver, fireOrderEvent, fireRefundEvent };
+module.exports = {
+  WEBHOOK_EVENTS,
+  sign,
+  verifySignature,
+  deliver,
+  fireOrderEvent,
+  fireRefundEvent,
+  REPLAY_WINDOW_MS,
+};

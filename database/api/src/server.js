@@ -8,7 +8,16 @@ const routes = require('./routes');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(
+  express.json({
+    // Keep the exact raw bytes so HMAC-signed inbound webhooks can be
+    // verified over the same body the sender signed (JSON re-serialization
+    // is not byte-stable, so req.body alone is not enough).
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(morgan('dev'));
 
 app.get('/health', (req, res) =>

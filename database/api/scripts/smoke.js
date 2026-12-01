@@ -247,6 +247,90 @@ const log = (label, ok, extra = '') =>
     check('refund payload carries reason', payload.data.reason === 'webhook test return');
   }
 
+  // ---- inbound: warehouse -> marketplace (HMAC-authenticated) ----
+  const postInbound = async (path, bodyObj, { id, secret, tsOffset = 0, sigOverride } = {}) => {
+    const raw = JSON.stringify(bodyObj);
+    const ts = Date.now() + tsOffset;
+    const sig = sigOverride !== undefined ? sigOverride : crypto.createHmac('sha256', secret).update(`${ts}.${raw}`).digest('hex');
+    const res = await fetch(`${BASE}/api/webhooks${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Mm-Webhook-Id': id,
+        'X-Mm-Timestamp': String(ts),
+        'X-Mm-Signature': sig,
+      },
+      body: raw,
+    });
+    return { status: res.status, data: await res.json().catch(() => null) };
+  };
+
+  // no credentials at all
+  const noCreds = await call('POST', '/api/webhooks/inbound/stock', { body: { updates: [] } });
+  check('inbound requires credentials', noCreds.status === 401);
+
+  // re-register a webhook (previous one was deleted) for inbound tests
+  const hook2 = await call('POST', '/api/webhooks', {
+    token: sellerTok,
+    body: { name: 'warehouse inbound', url: `http://127.0.0.1:${whPort}/hook` },
+  });
+  check('register webhook for inbound', hook2.status === 201 && !!hook2.data.secret);
+  const inId = hook2.data._id;
+  const inSecret = hook2.data.secret;
+
+  // listing to update — owned by this seller
+  const stockListing = await call('POST', '/api/listings', {
+    token: sellerTok,
+    body: { name: 'Inbound Stock Widget', price: 12, stock: 5, theme: 'test', description: 'inbound test' },
+  });
+  check('create stock listing', stockListing.status === 201);
+
+  // valid signed stock update
+  const stockUpd = await postInbound('/inbound/stock', { updates: [{ listingId: stockListing.data._id, stock: 42 }] }, { id: inId, secret: inSecret });
+  check('inbound stock update signed OK', stockUpd.status === 200 && stockUpd.data.ok === true && stockUpd.data.results[0].stock === 42, JSON.stringify(stockUpd.data));
+  const stockCheck = await call('GET', `/api/listings/${stockListing.data._id}`);
+  check('stock value persisted', stockCheck.status === 200 && stockCheck.data.stock === 42, `stock=${stockCheck.data?.stock}`);
+
+  // bad signature rejected
+  const badSig = await postInbound('/inbound/stock', { updates: [{ listingId: stockListing.data._id, stock: 1 }] }, { id: inId, secret: inSecret, sigOverride: 'deadbeef'.repeat(8) });
+  check('inbound bad signature 401', badSig.status === 401, JSON.stringify(badSig.data));
+
+  // replay (timestamp too old) rejected
+  const replay = await postInbound('/inbound/stock', { updates: [{ listingId: stockListing.data._id, stock: 2 }] }, { id: inId, secret: inSecret, tsOffset: -10 * 60 * 1000 });
+  check('inbound replay rejected', replay.status === 401, JSON.stringify(replay.data));
+
+  // valid signature but seller does not own the listing (firstListing belongs to seeder seller)
+  const foreign = await postInbound('/inbound/stock', { updates: [{ listingId: firstListing._id, stock: 0 }] }, { id: inId, secret: inSecret });
+  check('inbound cannot touch other sellers', foreign.status === 200 && foreign.data.ok === false && /not found for this seller/.test(foreign.data.results[0].error), JSON.stringify(foreign.data));
+
+  // shipment: use this run's webhook order (contains seller's item)
+  const shipByWarehouse = await postInbound('/inbound/shipment', { orderId: whCheckout.data._id, shippingInfo: 'UPS wh-9900', fulfillmentState: 'Shipped' }, { id: inId, secret: inSecret });
+  check('inbound shipment update', shipByWarehouse.status === 200 && shipByWarehouse.data.fulfillmentState === 'Shipped', JSON.stringify(shipByWarehouse.data));
+
+  // delivered then trying to re-ship -> 409
+  const markDelivered = await postInbound('/inbound/shipment', { orderId: whCheckout.data._id, fulfillmentState: 'Delivered' }, { id: inId, secret: inSecret });
+  check('inbound delivered transition', markDelivered.status === 200 && markDelivered.data.fulfillmentState === 'Delivered');
+  const reship = await postInbound('/inbound/shipment', { orderId: whCheckout.data._id, fulfillmentState: 'Shipped' }, { id: inId, secret: inSecret });
+  check('inbound reship rejected 409', reship.status === 409, JSON.stringify(reship.data));
+
+  // order NOT containing this seller's items -> 403 (seeder-only order from the first checkout)
+  const foreignOrder = await call('POST', '/api/orders/checkout', { token: buyerTok, body: {} }).catch(() => ({ status: 0 }));
+  if (foreignOrder.status === 201) {
+    const foreignShip = await postInbound('/inbound/shipment', { orderId: foreignOrder.data._id, fulfillmentState: 'Shipped' }, { id: inId, secret: inSecret });
+    // note: firstListing (added earlier to cart) IS the seeder seller's, so foreign case may not hold;
+    // instead use a guaranteed-foreign order: admin's? none. Fall back to unknown order id.
+    check('inbound foreign/unknown order rejected', [403, 400].includes(foreignShip.status), JSON.stringify(foreignShip.data));
+  } else {
+    const unknownShip = await postInbound('/inbound/shipment', { orderId: '000000000000000000000000', fulfillmentState: 'Shipped' }, { id: inId, secret: inSecret });
+    check('inbound unknown order 403', unknownShip.status === 403, JSON.stringify(unknownShip.data));
+  }
+
+  // disable webhook -> inbound stops working even with valid signature
+  await call('PATCH', `/api/webhooks/${inId}`, { token: sellerTok, body: { active: false } });
+  const disabled = await postInbound('/inbound/stock', { updates: [{ listingId: stockListing.data._id, stock: 7 }] }, { id: inId, secret: inSecret });
+  check('inbound blocked when webhook disabled', disabled.status === 404, JSON.stringify(disabled.data));
+  await call('DELETE', `/api/webhooks/${inId}`, { token: sellerTok });
+
   // test-delivery endpoint
   const testFire = await call('POST', `/api/webhooks/${whId}/test`, { token: sellerTok });
   check('webhook test delivery', testFire.status === 200 && testFire.data.ok === true, `status=${testFire.data?.deliveredStatus}`);
