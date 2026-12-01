@@ -43,6 +43,65 @@ async function backdate(Model, id, when) {
 
 const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 
+// ------------------------------------------------- demo-readiness ensures
+// The Project Demo notes require: 10 sellers with products, 4 buyers with
+// purchase history, and a buyer with returns in ALL possible states. These
+// ensures run on every seed pass (fresh OR partially populated DBs), so a
+// prod/demo database converges to demo-ready without wiping anything.
+
+async function ensureBuyerHasOrder(buyer, itemsSpec, { ageDays = 3, state = 'Delivered', tracking = 'USPS 9400 1108 8000' } = {}) {
+  const has = await Order.exists({ buyer: buyer._id });
+  if (has) return null;
+  await Cart.deleteOne({ buyer: buyer._id });
+  for (const [listing, qty] of itemsSpec) {
+    await buyer.addToCart({ listingId: listing._id, quantity: qty });
+  }
+  const order = await buyer.checkout(buyer.paymentMethods[0]);
+  if (state !== 'Open') {
+    order.fulfillmentState = state;
+    order.shippingInfo = tracking;
+    await order.save();
+  }
+  if (ageDays) await backdate(Order, order._id, daysAgo(ageDays));
+  created++;
+  return order;
+}
+
+/**
+ * Ensure a RefundRequest with `status` exists somewhere in the DB.
+ * Creates a delivered, backdated order (buyer + listing) to anchor it when
+ * no eligible order/item is available, so each state always has a realistic
+ * timeline: order 5-6d old, refund raised 2d later, decided 1d after that.
+ */
+const REFUND_DECISIONS = {
+  Denied: (r) => { r.status = 'Denied'; r.decisionReason = 'Item matches listing description; buyer ordered the wrong scale.'; r.decidedAt = daysAgo(2); },
+  NeedsAdmin: (r) => { r.status = 'NeedsAdmin'; r.decisionReason = 'Escalated: buyer reports dried-out paint, seller disputes.'; r.decidedAt = daysAgo(2); },
+};
+async function ensureRefundInState(buyer, listing, status, reason, ageDays = 6) {
+  const exists = await RefundRequest.exists({ status });
+  if (exists) return null;
+
+  // anchor order: delivered, recent enough to be inside the 7-day window
+  await Cart.deleteOne({ buyer: buyer._id });
+  await buyer.addToCart({ listingId: listing._id, quantity: 1 });
+  const order = await buyer.checkout(buyer.paymentMethods[0]);
+  order.fulfillmentState = 'Delivered';
+  order.shippingInfo = `USPS 9400 1108 ${8000 + Math.floor(Math.random() * 999)}`;
+  await order.save();
+  await backdate(Order, order._id, daysAgo(ageDays));
+
+  const refund = await RefundRequest.create({
+    order: order._id,
+    orderItem: order.items[0]?._id,
+    reason,
+  });
+  await backdate(RefundRequest, refund._id, daysAgo(ageDays - 3));
+  if (REFUND_DECISIONS[status]) REFUND_DECISIONS[status](refund);
+  await refund.save();
+  created += 2;
+  return refund;
+}
+
 // ---------------------------------------------------------------- users
 async function upsertUser(Model, { username, email, password, role, extra = {} }) {
   let user = await User.findOne({ email: email.toLowerCase() });
@@ -134,6 +193,55 @@ async function upsertPayment(owner, ownerModel, data) {
   });
 
   // ---- Buyers ----
+  const seller5 = await upsertUser(Seller, {
+    // paint makers
+    username: 'pigmentforge',
+    email: 'seller5@marketplace.test',
+    password: 'seller1234',
+    role: 'Seller',
+    extra: { earnings: 0, paymentMethod: 'stripe' },
+  });
+  const seller6 = await upsertUser(Seller, {
+    // dice artisans
+    username: 'dicevault',
+    email: 'seller6@marketplace.test',
+    password: 'seller1234',
+    role: 'Seller',
+    extra: { earnings: 0, paymentMethod: 'paypal' },
+  });
+  const seller7 = await upsertUser(Seller, {
+    // scale models & dioramas
+    username: 'scalehaven',
+    email: 'seller7@marketplace.test',
+    password: 'seller1234',
+    role: 'Seller',
+    extra: { earnings: 0, paymentMethod: 'stripe' },
+  });
+  const seller8 = await upsertUser(Seller, {
+    // wargame mats & accessories
+    username: 'battlematco',
+    email: 'seller8@marketplace.test',
+    password: 'seller1234',
+    role: 'Seller',
+    extra: { earnings: 0, paymentMethod: 'paypal' },
+  });
+  const seller9 = await upsertUser(Seller, {
+    // military models
+    username: 'irontracks',
+    email: 'seller9@marketplace.test',
+    password: 'seller1234',
+    role: 'Seller',
+    extra: { earnings: 0, paymentMethod: 'stripe' },
+  });
+  const seller10 = await upsertUser(Seller, {
+    // figurines & anime figures
+    username: 'figureforge',
+    email: 'seller10@marketplace.test',
+    password: 'seller1234',
+    role: 'Seller',
+    extra: { earnings: 0, paymentMethod: 'stripe' },
+  });
+
   const buyer = await upsertUser(Buyer, {
     username: 'victor',
     email: 'buyer@marketplace.test',
@@ -167,12 +275,25 @@ async function upsertPayment(owner, ownerModel, data) {
       ],
     },
   });
+  const buyer4 = await upsertUser(Buyer, {
+    username: 'jordan',
+    email: 'buyer4@marketplace.test',
+    password: 'buyer1234',
+    role: 'Buyer',
+    extra: {
+      shippingAddresses: [
+        { label: 'Home', line1: '402 University Dr', city: 'Starkville', state: 'MS', postalCode: '39759', country: 'US' },
+      ],
+    },
+  });
 
   // ---- Payments ----
   const pm1 = await upsertPayment(buyer, 'Buyer', { methodType: 'card', token: 'tok_demo_123', isDefault: true });
   const pm2 = await upsertPayment(buyer2, 'Buyer', { methodType: 'card', token: 'tok_demo_456', isDefault: true });
   const pm3 = await upsertPayment(buyer3, 'Buyer', { methodType: 'paypal', token: 'tok_demo_789', isDefault: true });
-  for (const [b, pm] of [[buyer, pm1], [buyer2, pm2], [buyer3, pm3]]) {
+  const pm4 = await upsertPayment(buyer3, 'Buyer', { methodType: 'card', token: 'tok_demo_101', isDefault: false });
+  const pm5 = await upsertPayment(buyer4, 'Buyer', { methodType: 'card', token: 'tok_demo_112', isDefault: true });
+  for (const [b, pm] of [[buyer, pm1], [buyer2, pm2], [buyer3, pm3], [buyer3, pm4], [buyer4, pm5]]) {
     if (!b.paymentMethods.map(String).includes(String(pm._id))) {
       b.paymentMethods.push(pm._id);
       await b.save();
@@ -204,6 +325,31 @@ async function upsertPayment(owner, ownerModel, data) {
     [seller4, { name: '3D-Printed Goblin Warband (10)', price: 24.0, stock: 20, theme: 'fantasy', scale: '28mm', description: 'Resin-printed, uncured-safe, supports removed.', status: 'Active' }],
     [seller4, { name: 'Sci-Fi Crates & Barrels Set', price: 18.0, stock: 35, theme: 'terrain', scale: '28mm', description: '24 scatter pieces for objective markers.', status: 'Active' }],
     [seller4, { name: 'Print-on-Demand Hero (Pending)', price: 30.0, stock: 99, theme: 'commission', scale: '28mm', description: 'Awaiting admin approval.', status: 'Pending' }],
+    // pigmentforge — paints & airbrush
+    [seller5, { name: 'Airbrush Starter Kit', price: 89.0, stock: 10, theme: 'paints', scale: '0.3mm', description: 'Compressor, dual-action brush, cleaning pot.', status: 'Active' }],
+    [seller5, { name: 'Contrast-Style Paint Range (6)', price: 27.0, stock: 45, theme: 'paints', scale: '6x18ml', description: 'One-coat sketch paints for speed painting.', status: 'Active' }],
+    [seller5, { name: 'Weathering Pigment Set', price: 19.5, stock: 28, theme: 'paints', scale: '8x8ml', description: 'Rust, dust, soot pigments + fixer.', status: 'Active' }],
+    [seller5, { name: 'Wet Palette Pro', price: 21.0, stock: 33, theme: 'hobby tools', scale: 'standard', description: 'Sealed hydration palette, 50 refill sheets.', status: 'Active' }],
+    // dicevault — artisan dice
+    [seller6, { name: 'Liquid Core Dice - Galactic', price: 48.0, stock: 14, theme: 'dice', scale: '7-piece', description: 'Resin liquid-core with floating glitter core.', status: 'Active' }],
+    [seller6, { name: 'Gemstone Dice - Amethyst', price: 72.0, stock: 6, theme: 'dice', scale: '7-piece', description: 'Genuine carved amethyst, silk pouch.', status: 'Active' }],
+    [seller6, { name: 'Giant d20 - Obsidian', price: 34.0, stock: 9, theme: 'dice', scale: '55mm', description: 'Oversized single d20, balanced.', status: 'Active' }],
+    // scalehaven — scale models & dioramas
+    [seller7, { name: 'WWII Diorama Base Kit', price: 56.0, stock: 7, theme: 'diorama', scale: '1/35', description: 'Resin base with ruined wall section.', status: 'Active' }],
+    [seller7, { name: 'Display Shadow Box - LED', price: 64.0, stock: 5, theme: 'display', scale: '12x12in', description: 'Museum box with warm LED strip.', status: 'Active' }],
+    [seller7, { name: 'Lighthouse Model Kit', price: 44.0, stock: 8, theme: 'diorama', scale: '1/72', description: 'Photo-etched parts, working light.', status: 'Active' }],
+    // battlematco — play surfaces
+    [seller7, { name: 'Battle Mat 6x4 - Grassland', price: 52.0, stock: 11, theme: 'wargaming', scale: '6x4ft', description: 'Neoprene mat with bag.', status: 'Active' }],
+    [seller8, { name: 'Objective Marker Set (12)', price: 23.0, stock: 22, theme: 'wargaming', scale: '32mm', description: 'Numbered acrylic markers with stands.', status: 'Active' }],
+    [seller8, { name: 'Dice Tray - Velvet Hex', price: 18.0, stock: 26, theme: 'dice', scale: 'hex', description: 'Folding hex tray, dice-friendly velvet.', status: 'Active' }],
+    // irontracks — military models
+    [seller9, { name: 'Panzer IV Model Kit', price: 68.0, stock: 5, theme: 'military', scale: '1/35', description: 'Full interior detail, link-and-length tracks.', status: 'Active' }],
+    [seller9, { name: 'Aircraft Hangar Hangar Set', price: 120.0, stock: 3, theme: 'military', scale: '1/48', description: 'Large resin hangar with office section.', status: 'Active' }],
+    [seller9, { name: 'Soldier Figure Set (8)', price: 30.0, stock: 15, theme: 'military', scale: '1/35', description: 'Multipose infantry squad, unpainted.', status: 'Active' }],
+    // figureforge — anime figures & statues
+    [seller9, { name: 'Anime Statue - Limited Run', price: 149.0, stock: 2, theme: 'figures', scale: '1/7', description: 'Numbered edition with certificate.', status: 'Active' }],
+    [seller10, { name: 'Nendoroid-Style Chibi Set', price: 42.0, stock: 12, theme: 'figures', scale: 'chibi', description: 'Swappable faces and props.', status: 'Active' }],
+    [seller10, { name: 'Miniature Display Turntable', price: 26.0, stock: 18, theme: 'display', scale: '6in', description: 'Motorized turntable for showcase video.', status: 'Active' }],
   ];
   const listings = [];
   for (const [s, def] of listingDefs) listings.push(await upsertListing(s, def));
@@ -285,6 +431,40 @@ async function upsertPayment(owner, ownerModel, data) {
     console.log(`[seed] ${existingOrders} order(s) already present — skipping order/cart seeding`);
   }
 
+  // ---- Demo-notes bar (runs on EVERY pass; converges partially-populated DBs) ----
+  // Project Demo requirements: 4 buyers all with purchase history, and a
+  // buyer with returns in ALL possible refund states.
+  const hist = await ensureBuyerHasOrder(buyer3, [[L['Liquid Core Dice - Galactic'], 1]], { ageDays: 9, state: 'Delivered', tracking: 'USPS 9400 1108 7741' });
+  if (hist) console.log('[seed] buyer3 purchase history ensured');
+  const hist2 = await ensureBuyerHasOrder(buyer2, [[L['Gundam Unicorn RG'], 1]], { ageDays: 14, state: 'Delivered', tracking: 'USPS 9400 1108 7735' });
+  if (hist2) console.log('[seed] buyer2 older purchase history ensured');
+  const hist4 = await ensureBuyerHasOrder(buyer4, [[L['Panzer IV Model Kit'], 1], [L['Weathering Pigment Set'], 1]], { ageDays: 8, state: 'Shipped', tracking: 'UPS 1Z999AA10123456880' });
+  if (hist4) console.log('[seed] buyer4 purchase history ensured');
+
+  // Refunds in ALL possible states. Pending + Approved are created by the
+  // fresh-seed stories above; Denied + NeedsAdmin (and any missing states on
+  // partially-populated DBs) are ensured here on every pass:
+  const denied = await ensureRefundInState(
+    buyer2, L['Nendoroid-Style Chibi Set'], 'Denied',
+    'Ordered the wrong size — my mistake, item as described.', 5
+  );
+  if (denied) console.log('[seed] Denied refund ensured');
+  const escalated = await ensureRefundInState(
+    buyer3, L['Contrast-Style Paint Range (6)'], 'NeedsAdmin',
+    'Half the paints arrived dried out; seller says they shipped fine.', 6
+  );
+  if (escalated) console.log('[seed] NeedsAdmin refund ensured');
+  const pending2 = await ensureRefundInState(
+    buyer, L['Anime Statue - Limited Run'], 'Pending',
+    'Statue arrived with a cracked base.', 4
+  );
+  if (pending2) console.log('[seed] extra Pending refund ensured');
+  const approved2 = await ensureRefundInState(
+    buyer2, L['Gemstone Dice - Amethyst'], 'Approved',
+    'One die chipped on arrival.', 6
+  );
+  if (approved2) console.log('[seed] extra Approved refund ensured');
+
   // ---- Notifications ----
   const notifCount = await Notification.countDocuments();
   if (notifCount === 0) {
@@ -347,6 +527,7 @@ async function upsertPayment(owner, ownerModel, data) {
   console.log('    buyer     buyer@marketplace.test     / buyer1234   (victor)');
   console.log('    buyer2    buyer2@marketplace.test    / buyer1234   (alex — has a ready demo cart)');
   console.log('    buyer3    buyer3@marketplace.test    / buyer1234   (sam)');
+  console.log('    buyer4    buyer4@marketplace.test    / buyer1234   (jordan)');
 
   await mongoose.disconnect();
 })().catch((e) => {
