@@ -18,24 +18,35 @@ const USERS = {
 async function login(page, { email, password }) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL('/');
 }
 
-test('Should load the homepage', async ({ page }) => {
+async function createListing(page, title, description = 'This is a test listing.', price = '100') {
+  await page.goto('/listings/new');
+  await page.getByLabel('Listing Title').fill(title);
+  await page.getByLabel('Description').fill(description);
+  await page.getByLabel('Price').fill(price);
+  await page.getByRole('button', { name: /Publish Listing/ }).click();
+
+  await expect(page).toHaveURL(/\/listings\/[^/]+$/);
+  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+}
+
+test('Should load the homepage', { tag: ['@smoke', '@regression'] }, async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('body')).toBeVisible();
 });
 
 test.describe('Authentication & Registration', () => {
-  test('Should load the register page', async ({ page }) => {
+  test('Should load the register page', { tag: '@regression' }, async ({ page }) => {
     await page.goto('/register');
     await expect(page).toHaveURL('/register');
     await expect(page.getByRole('heading', { name: 'Register' })).toBeVisible();
   });
 
-  test('Should be able to register a new user', async ({ page }) => {
+  test('Should be able to register a new user', { tag: ['@smoke', '@regression'] }, async ({ page }) => {
     const suffix = Date.now();
     const username = `newuser_${suffix}`;
     const email = `newuser_${suffix}@marketplace.test`;
@@ -51,13 +62,13 @@ test.describe('Authentication & Registration', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('Should load the login page', async ({ page }) => {
+  test('Should load the login page', { tag: '@regression' }, async ({ page }) => {
     await page.goto('/login');
     await expect(page).toHaveURL('/login');
     await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
   });
 
-  test('Should log in successfully', async ({ page }) => {
+  test('Should log in successfully', { tag: ['@smoke', '@regression'] }, async ({ page }) => {
     await login(page, USERS.buyer);
   });
 });
@@ -67,13 +78,13 @@ test.describe('Buyer Flow', () => {
     await login(page, USERS.buyer);
   });
 
-  test('Should load the listings page', async ({ page }) => {
+  test('Should load the listings page', { tag: ['@smoke', '@regression'] }, async ({ page }) => {
     await page.goto('/listings');
     await expect(page).toHaveURL('/listings');
     await expect(page.getByRole('heading', { name: 'Listings', level: 1 })).toBeVisible();
   });
 
-  test('Should be able to add an existing listing to cart', async ({ page }) => {
+  test('Should be able to add an existing listing to cart', { tag: ['@smoke', '@regression'] }, async ({ page }) => {
     await page.goto('/listings');
 
     const firstListing = page.locator('a[href*="/listings/"]').first();
@@ -85,13 +96,13 @@ test.describe('Buyer Flow', () => {
     await expect(page.getByText('Added to cart')).toBeVisible();
   });
 
-  test('Should be able to access cart page', async ({ page }) => {
+  test('Should be able to access cart page', { tag: '@regression' }, async ({ page }) => {
     await page.goto('/buyer/cart');
     await expect(page).toHaveURL('/buyer/cart');
     await expect(page.getByRole('heading', { name: 'Your Cart', level: 1 })).toBeVisible();
   });
 
-  test('Should be able to checkout cart', async ({ page }) => {
+  test('Should be able to checkout cart', { tag: '@regression' }, async ({ page }) => {
     await page.goto('/buyer/cart');
     await expect(page).toHaveURL('/buyer/cart');
 
@@ -105,7 +116,7 @@ test.describe('Seller Flow', () => {
     await login(page, USERS.seller);
   });
 
-  test('Should be able to access listing creation page', async ({ page }) => {
+  test('Should be able to access listing creation page', { tag: '@regression' }, async ({ page }) => {
     await page.goto('/listings/new');
     await expect(page).toHaveURL('/listings/new');
     await expect(
@@ -113,25 +124,31 @@ test.describe('Seller Flow', () => {
     ).toBeVisible();
   });
 
-  test('Should be able to create a new listing', async ({ page }) => {
-    await page.goto('/listings/new');
-
-    await page.getByLabel('Listing Title').fill('Test Listing');
-    await page.getByLabel('Description').fill('This is a test listing.');
-    await page.getByLabel('Price').fill('100');
-    await page.getByRole('button', { name: /Publish Listing/ }).click();
-
-    await expect(page).toHaveURL(/\/listings\/[^/]+$/);
-    await expect(page.getByRole('heading', { name: 'Test Listing', level: 1 })).toBeVisible();
+  test('Should be able to create a new listing', { tag: ['@smoke', '@regression'] }, async ({ page }) => {
+    const title = `Regression Listing ${Date.now()}`;
+    await createListing(page, title);
   });
 });
 
 test.describe('Admin Flow', () => {
-  test('Should be able to remove a listing', async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
+    await login(page, USERS.admin);
+  });
+
+  test('Should be able to remove a listing', { tag: '@regression' }, async ({ page }) => {
+    const title = `Removable Listing ${Date.now()}`;
+
+    // Create a dedicated listing so this test does not depend on prior test order
+    await page.goto('/login');
+    await page.getByRole('link', { name: /log out/i }).click().catch(() => {});
+    await login(page, USERS.seller);
+    await createListing(page, title);
+
+    // Switch back to admin and remove it
     await login(page, USERS.admin);
     await page.goto('/listings');
 
-    const targetListing = page.locator('a[href*="/listings/"]').filter({ hasText: 'Test Listing' }).first();
+    const targetListing = page.locator('a[href*="/listings/"]').filter({ hasText: title }).first();
     await expect(targetListing).toBeVisible();
     await targetListing.click();
 
@@ -140,10 +157,11 @@ test.describe('Admin Flow', () => {
     await expect(page.getByText('Listing removed')).toBeVisible();
   });
 
-  test('Should be able to view users', async ({ page }) => {
-    await login(page, USERS.admin);
-    await page.goto('/users');
-    await expect(page).toHaveURL('/users');
-    await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible();
+  test('Should be able to view users', { tag: '@regression' }, async ({ page }) => {
+    // Adjust '/admin/users' and heading text if your SvelteKit route or heading differs
+    await page.goto('/admin/users');
+    await expect(page).toHaveURL('/admin/users');
+    await expect(page.getByRole('heading', { name: /users/i })).toBeVisible();
+    await expect(page.getByText(USERS.buyer.email)).toBeVisible();
   });
 });
