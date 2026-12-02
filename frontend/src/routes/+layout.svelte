@@ -4,9 +4,10 @@
   let { data, children } = $props();
   let user = $derived(data.user);
 
-  let isSeller = $derived(user?.role.includes('Seller'));
-  let isAdmin = $derived(user?.role.includes('Admin'));
-  let isBuyer = $derived(user?.role.includes('Buyer'));
+  let isSeller = $derived(user?.roles?.includes('Seller') ?? false);
+  let isAdmin = $derived(user?.roles?.includes('Admin') ?? false);
+  let isBuyer = $derived(user?.roles?.includes('Buyer') ?? false);
+
 </script>
 
 <div class="min-h-screen bg-slate-50 text-slate-900">
@@ -39,18 +40,30 @@
               Listings
           </a>
 
+          <a href="/notifications" 
+             class="px-3 py-1.5 text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+              Notifications
+          </a>
 
           {#if isBuyer}
             <!-- Buyer Cart -->
             <a href="/buyer/cart" class="px-3 py-1.5 text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
               🛒 Cart
             </a>
+            <!-- Buyer Order History -->
+            <a href="/buyer/orders" class="px-3 py-1.5 text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+              📦 Orders
+            </a>
           {/if}
 
           <!-- Seller Panel (Conditional) -->
           {#if isSeller}
-            <a href="/seller/listings/new" class="px-3 py-1.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
-              Seller Panel
+            <a href="/listings/new" class="px-3 py-1.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+              New Listing
+            </a>
+
+            <a href="/seller/sold" class="px-3 py-1.5 text-sm font-medium bg-blue-600 text-slate-200 hover:bg-blue-500 transition">
+              Sales History
             </a>
           {/if}
 
@@ -77,4 +90,13 @@
     {@render children()}
   </main>
 
+  <!-- Footer -->
+  <footer class="bg-slate-800 text-slate-200 p-6 text-center">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm">
+      <span>© {new Date().getFullYear()} Models and Minis. All rights reserved.</span>
+      <a href="/terms" class="hover:text-slate-900 underline underline-offset-4 transition">
+        Terms and Conditions
+      </a>
+    </div>
+  </footer>
 </div>

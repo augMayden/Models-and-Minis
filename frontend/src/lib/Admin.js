@@ -1,4 +1,5 @@
-const BASE_URL = 'https://db.msuscb.duckdns.org';
+// Overridable so alternate instances/promotions can point at another API.
+const BASE_URL = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
 
 /**
  * @param {string} path
@@ -68,6 +69,14 @@ export async function getAccounts(token) {
 
 /**
  * @param {string} token
+ * @param {string} userId
+ */
+export function getUserById(token, userId) {
+  return adminRequest(`/api/users/${encodeURIComponent(userId)}`, token);
+}
+
+/**
+ * @param {string} token
  * @param {string} accountId
  */
 export async function approveAccount(token, accountId) {
@@ -115,6 +124,14 @@ export async function getListings(token, status) {
 }
 
 /**
+ * Own listings for the logged-in user (all statuses, incl. Pending).
+ * @param {string} token
+ */
+export async function getMyListings(token) {
+  return adminRequest('/api/listings/mine', token);
+}
+
+/**
  * Public listing feed. Returns a paginated object: { total, page, limit, items }.
  *
  * @param {string} token
@@ -157,6 +174,64 @@ export function removeListing(token, id) {
 
 /**
  * @param {string} token
+ */
+export function getOrders(token) {
+  return adminRequest('/api/orders', token);
+}
+
+/**
+ * @param {string} token
+ * @param {string} refundId
+ */
+export function acceptRefund(token, refundId) {
+  return adminRequest(`/api/orders/refunds/${encodeURIComponent(refundId)}/accept`, token, 'POST', {});
+}
+
+/**
+ * @param {string} token
+ * @param {string} refundId
+ * @param {string} [note]
+ */
+export function escalateRefund(token, refundId, note = '') {
+  return adminRequest(
+    `/api/orders/refunds/${encodeURIComponent(refundId)}/escalate`,
+    token,
+    'POST',
+    { note }
+  );
+}
+
+/** @param {string} token */
+export function getReturns(token) {
+  return adminRequest('/api/orders/returns', token);
+}
+
+/**
+ * @param {string} token
+ * @param {string} orderId
+ * @param {string} orderItemId
+ * @param {string} [reason]
+ */
+export function requestReturn(token, orderId, orderItemId, reason = '') {
+  return adminRequest(
+    `/api/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(orderItemId)}/return`,
+    token,
+    'POST',
+    { reason }
+  );
+}
+
+/**
+ * Checks out the buyer's entire cart into a real Order via the existing
+ * POST /api/orders/checkout endpoint. Returns the created order.
+ * @param {string} token
+ */
+export function checkoutCart(token) {
+  return adminRequest('/api/orders/checkout', token, 'POST');
+}
+
+/**
+ * @param {string} token
  * @param {string} id
  */
 export function getOrderById(token, id) {
@@ -170,6 +245,14 @@ export function getOrderById(token, id) {
  */
 export function updateOrderFulfillment(token, id, updates) {
   return adminRequest(`/api/orders/${encodeURIComponent(id)}`, token, 'PATCH', updates);
+}
+
+/**
+ * @param {string} token
+ * @param {string} listingId
+ */
+export function getListingById(token, listingId) {
+  return adminRequest(`/api/listings/${encodeURIComponent(listingId)}`, token);
 }
 
 /**
@@ -194,4 +277,42 @@ export function addToCart(token, listingId, quantity = 1) {
  */
 export function removeCartItem(token, cartItemId) {
   return adminRequest(`/api/cart/items/${encodeURIComponent(cartItemId)}`, token, 'DELETE');
+}
+/**
+ * @typedef {Object} Notification
+ * @property {string} _id
+ * @property {string} message
+ * @property {boolean} read
+ * @property {string} createdAt
+ */
+
+/**
+ * @typedef {Object} NotificationsResult
+ * @property {Notification[]} notifications
+ * @property {number} unreadCount
+ */
+
+/**
+ * 
+ * @param {string} token 
+ * @returns {Promise<NotificationsResult>}
+ */
+export function getNotifications(token) {
+  return adminRequest('/api/notifications', token);
+}
+
+/**
+ * 
+ * @param {string} token 
+ * @param {string} notificationId  
+ */
+export function markNotificationRead(token, notificationId) {
+  return adminRequest(`/api/notifications/${encodeURIComponent(notificationId)}/read`, token, 'PATCH');
+}
+/**
+ * 
+ * @param {string} token 
+ */
+export function markAllNotificationsRead(token) {
+  return adminRequest('/api/notifications/read-all', token, 'PATCH');
 }

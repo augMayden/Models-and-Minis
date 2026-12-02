@@ -6,7 +6,7 @@ import { getAccounts, approveAccount, denyAccount, banAccount } from '#lib/Admin
  * @property {string} [_id]
  * @property {string} [username]
  * @property {string} [email]
- * @property {string} [role]
+ * @property {string[]} [roles]
  * @property {string} [accountType]
  */
 
@@ -19,7 +19,7 @@ export const load = async ({ cookies, parent }) => {
   }
 
   const { user } = await parent();
-  const isAdmin = user?.role === 'Admin';
+  const isAdmin = user?.roles?.includes('Admin');
 
   try {
     const data = await getAccounts(token);
@@ -29,7 +29,7 @@ export const load = async ({ cookies, parent }) => {
       _id: String(u._id ?? ''),
       username: u.username ?? '(no username)',
       email: u.email ?? '',
-      role: u.role ?? 'Unknown',
+      roles: u.roles ?? [],
       accountType: u.accountType ?? 'Unknown'
     }));
 

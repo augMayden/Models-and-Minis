@@ -1,5 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 
+const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
+
 export const actions = {
     default: async ({ request }) => {
         const data = await request.formData();
@@ -7,8 +9,8 @@ export const actions = {
         const email = data.get('email');
         const password = data.get('password');
         const confirmPassword = data.get('confirm-password');
-        const accountTypes = data.getAll('accountTypes');
-        
+        const accountTypes = data.getAll('accountTypes').map(String);
+
         if (!username || !email || !password || !confirmPassword) {
             return fail(400, { username, email, accountTypes, error: 'All fields are required.' });
         }
@@ -28,10 +30,8 @@ export const actions = {
             roles: accountTypes
         };
 
-        console.log('Sending registration payload:', JSON.stringify(payload, null, 2));
-
         try {
-            const response = await fetch('https://db.msuscb.duckdns.org/api/auth/register', {
+            const response = await fetch(APIBASE + '/api/auth/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)

@@ -1,6 +1,8 @@
 // @ts-nocheck
 import { redirect } from '@sveltejs/kit';
 
+const APIBASE = process.env.API_BASE || 'https://db.msuscb.duckdns.org';
+
 export const load = async ({ cookies, fetch, url }) => {
   const token = cookies.get('token');
 
@@ -9,7 +11,7 @@ export const load = async ({ cookies, fetch, url }) => {
   }
 
   try {
-    const response = await fetch('https://db.msuscb.duckdns.org/api/users/me', {
+    const response = await fetch(APIBASE + '/api/users/me', {
       headers: {
         'Authorization': `Bearer ${token}`
       }
@@ -17,8 +19,6 @@ export const load = async ({ cookies, fetch, url }) => {
 
     if (response.ok) {
       const user = await response.json();
-
-      console.log('Fetched current user:', user);
 
       // Check if the user is pending approval
       const isPending = 

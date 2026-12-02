@@ -10,7 +10,13 @@ export const nodes = [
 	() => import('./nodes/6'),
 	() => import('./nodes/7'),
 	() => import('./nodes/8'),
-	() => import('./nodes/9')
+	() => import('./nodes/9'),
+	() => import('./nodes/10'),
+	() => import('./nodes/11'),
+	() => import('./nodes/12'),
+	() => import('./nodes/13'),
+	() => import('./nodes/14'),
+	() => import('./nodes/15')
 ];
 
 export const server_loads = [0];
@@ -18,12 +24,18 @@ export const server_loads = [0];
 export const dictionary = {
 		"/": [2],
 		"/buyer/cart": [~3],
-		"/listings": [~4],
-		"/login": [~5],
-		"/register": [~6],
-		"/seller/listings": [~7],
-		"/seller/listings/new": [~8],
-		"/users": [~9]
+		"/buyer/orders": [~4],
+		"/listings": [~5],
+		"/listings/new": [~7],
+		"/listings/[id]": [~6],
+		"/login": [~8],
+		"/notifications": [~9],
+		"/register": [~10],
+		"/seller/sold": [~11],
+		"/tempUsers": [~12],
+		"/tempUsers/[id]": [~13],
+		"/terms": [14],
+		"/users": [~15]
 	};
 
 export const hooks = {
